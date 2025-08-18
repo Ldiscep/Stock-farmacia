@@ -118,21 +118,29 @@ def procesar_vencidos():
         try:
             fecha_vto = datetime.strptime(fecha_str, "%Y-%m-%d").date()
             if fecha_vto < hoy:
-                # Verificamos si ya fue vencido y recuperado
-                c.execute('''
-                    SELECT 1 FROM vencidos
-                    WHERE nombre = ? AND fecha_vencimiento = ? AND lote = ? AND recuperado = 1
-                ''', (nombre, fecha_str, lote))
-                if c.fetchone():
-                    continue  # ya fue procesado y recuperado, no volver a vencerlo
+                lote = lote or "N/A"  # evitar NULLs
 
-                # Si no fue recuperado, se vence normalmente
-                c.execute("UPDATE drogas SET stock = stock - ? WHERE nombre = ?", (cantidad, nombre))
+                # Verificar si ya fue vencido y recuperado
                 c.execute('''
-                    INSERT INTO vencidos (nombre, cantidad, fecha_vencimiento, fecha_detectado, lote, recuperado)
-                    VALUES (?, ?, ?, ?, ?, 0)
-                ''', (nombre, cantidad, fecha_str, hoy.isoformat(), lote))
-                c.execute("DELETE FROM ingresos WHERE id = ?", (id_,))
+                    SELECT recuperado FROM vencidos
+                    WHERE nombre = ? AND fecha_vencimiento = ? AND (lote = ? OR (lote IS NULL AND ? IS NULL))
+                    ORDER BY fecha_detectado DESC LIMIT 1
+                ''', (nombre, fecha_str, lote, lote))
+                row = c.fetchone()
+
+                if row:
+                    if row[0] == 1:
+                        continue  # ya fue vencido y recuperado → ignorar
+                    else:
+                        continue  # ya fue vencido (no duplicar)
+                else:
+                    # Procesar como nuevo vencido
+                    c.execute("UPDATE drogas SET stock = stock - ? WHERE nombre = ?", (cantidad, nombre))
+                    c.execute('''
+                        INSERT INTO vencidos (nombre, cantidad, fecha_vencimiento, fecha_detectado, lote, recuperado)
+                        VALUES (?, ?, ?, ?, ?, 0)
+                    ''', (nombre, cantidad, fecha_str, hoy.isoformat(), lote))
+                    c.execute("DELETE FROM ingresos WHERE id = ?", (id_,))
         except Exception as e:
             print(f"Error procesando vencido: {e}")
             continue
@@ -292,14 +300,16 @@ def mostrar_vencidos():
             messagebox.showinfo("Ya recuperado", "Este lote ya fue recuperado.")
             return
 
+        lote = lote or "N/A"  # asegurar valor no nulo
+
         conn = sqlite3.connect(DB_PATH)
         c = conn.cursor()
 
         # 1. Insertar en ingresos
         c.execute("INSERT INTO ingresos (nombre, cantidad, fecha_vencimiento, lote) VALUES (?, ?, ?, ?)",
-                  (nombre, cantidad, fecha_vto, lote))
+                (nombre, cantidad, fecha_vto, lote))
 
-        # 2. Sumar al stock general
+        # 2. Sumar al stock
         c.execute("UPDATE drogas SET stock = stock + ? WHERE nombre = ?", (cantidad, nombre))
 
         # 3. Marcar como recuperado
@@ -308,8 +318,10 @@ def mostrar_vencidos():
         conn.commit()
         conn.close()
 
-        messagebox.showinfo("Recuperado", f"Lote {lote or 'N/A'} de {nombre} fue recuperado al stock.")
+        messagebox.showinfo("Recuperado", f"Lote {lote} de {nombre} fue recuperado.")
         mostrar_vencidos()
+
+
 
     ttk.Button(app, text="Recuperar lote seleccionado", bootstyle=SUCCESS, command=recuperar_lote).pack(pady=5)
     ttk.Button(app, text="Volver al Menú", bootstyle=SECONDARY, command=abrir_menu_principal).pack(pady=5)
@@ -712,6 +724,8 @@ def abrir_menu_principal():
     try:
         ruta_base = obtener_ruta_base()
         logo_path = os.path.join(ruta_base, "logo.png")  # o el nombre que uses
+
+
 
         img = Image.open(logo_path)
         img = img.resize((400, 200))  # Ajustá tamaño si querés
