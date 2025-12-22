@@ -104,6 +104,18 @@ def inicializar_db():
     except sqlite3.OperationalError:
         pass
 
+    # Crear tabla de movimientos (ingresos y egresos)
+    c.execute('''
+        CREATE TABLE IF NOT EXISTS movimientos (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            nombre TEXT,
+            tipo TEXT,        -- 'ingreso' o 'egreso'
+            cantidad INTEGER,
+            fecha TEXT,       -- formato YYYY-MM-DD
+            lote TEXT
+        )
+    ''')
+
     conn.commit()
     conn.close()
 
@@ -152,6 +164,23 @@ def procesar_vencidos():
 def limpiar_ventana():
     for widget in app.winfo_children():
         widget.destroy()
+
+def registrar_movimiento(nombre, tipo, cantidad, lote=None):
+    """
+    Registra un ingreso o egreso en la tabla movimientos.
+    tipo: 'ingreso' o 'egreso'
+    fecha: se guarda la fecha actual (YYYY-MM-DD)
+    """
+    conn = sqlite3.connect(DB_PATH)
+    c = conn.cursor()
+    fecha_hoy = datetime.today().strftime("%Y-%m-%d")
+    c.execute(
+        "INSERT INTO movimientos (nombre, tipo, cantidad, fecha, lote) VALUES (?, ?, ?, ?, ?)",
+        (nombre, tipo, cantidad, fecha_hoy, lote)
+    )
+    conn.commit()
+    conn.close()
+
 
 def actualizar_stock(nombre_droga, cantidad, operacion):
     conn = sqlite3.connect(DB_PATH)
@@ -612,8 +641,9 @@ def abrir_operacion(tipo):
             messagebox.showerror("Error", "Cantidad inválida.")
             return
 
-        lote = ""
+        lote = None
         fecha_vto = None
+
         if tipo == "ingreso":
             lote = entry_lote.get().strip() or None
             fecha = entry_fecha.entry.get()
@@ -625,8 +655,10 @@ def abrir_operacion(tipo):
 
             conn = sqlite3.connect(DB_PATH)
             c = conn.cursor()
-            c.execute("INSERT INTO ingresos (nombre, cantidad, fecha_vencimiento, lote) VALUES (?, ?, ?, ?)",
-                      (nombre, cantidad, fecha_vto, lote))
+            c.execute(
+                "INSERT INTO ingresos (nombre, cantidad, fecha_vencimiento, lote) VALUES (?, ?, ?, ?)",
+                (nombre, cantidad, fecha_vto, lote)
+            )
             conn.commit()
             conn.close()
 
@@ -635,26 +667,196 @@ def abrir_operacion(tipo):
                 lote = combo_lotes.get().split(" (")[0]
                 conn = sqlite3.connect(DB_PATH)
                 c = conn.cursor()
-                c.execute("SELECT cantidad FROM ingresos WHERE nombre = ? AND lote = ? ORDER BY fecha_vencimiento ASC",
-                          (nombre, lote))
+                c.execute(
+                    "SELECT cantidad FROM ingresos WHERE nombre = ? AND lote = ? ORDER BY fecha_vencimiento ASC",
+                    (nombre, lote)
+                )
                 fila = c.fetchone()
                 if not fila or fila[0] < cantidad:
                     messagebox.showerror("Error", f"Stock insuficiente en lote {lote}.")
+                    conn.close()
                     return
-                c.execute("UPDATE ingresos SET cantidad = cantidad - ? WHERE nombre = ? AND lote = ?",
-                          (cantidad, nombre, lote))
+
+                c.execute(
+                    "UPDATE ingresos SET cantidad = cantidad - ? WHERE nombre = ? AND lote = ?",
+                    (cantidad, nombre, lote)
+                )
                 c.execute("DELETE FROM ingresos WHERE cantidad = 0")
                 conn.commit()
                 conn.close()
 
+        # Actualizar stock global
         actualizar_stock(nombre, cantidad, tipo)
-        buscar()  # recarga los datos actuales
+
+        # Registrar movimiento en historial
+        registrar_movimiento(nombre, tipo, cantidad, lote)
+
+        # Refrescar lista y limpiar inputs
+        buscar()
         entry_cantidad.delete(0, 'end')
-        entry_lote.delete(0, 'end') if tipo == "ingreso" else combo_lotes.set('')
+        if tipo == "ingreso":
+            entry_lote.delete(0, 'end')
+        else:
+            combo_lotes.set('')
+
 
 
     ttk.Button(app, text="Confirmar", bootstyle=SUCCESS, command=confirmar, width=30).pack(pady=5)
     ttk.Button(app, text="Volver al Menú", bootstyle=SECONDARY, command=abrir_menu_principal, width=30).pack(pady=5)
+    
+def ver_historial_movimientos():
+    limpiar_ventana()
+    ttk.Label(app, text="Historial de movimientos", font=('Segoe UI', 18)).pack(pady=10)
+
+    frame_filtros = ttk.Frame(app)
+    frame_filtros.pack(pady=5)
+
+    ttk.Label(frame_filtros, text="Buscar insumo:").grid(row=0, column=0, padx=5, pady=5)
+    entry_buscar = ttk.Entry(frame_filtros, width=30)
+    entry_buscar.grid(row=0, column=1, padx=5, pady=5)
+
+    ttk.Label(frame_filtros, text="Tipo:").grid(row=0, column=2, padx=5, pady=5)
+    combo_tipo = ttk.Combobox(
+        frame_filtros,
+        state="readonly",
+        values=["Todos", "Ingreso", "Egreso"],
+        width=10
+    )
+    combo_tipo.current(0)
+    combo_tipo.grid(row=0, column=3, padx=5, pady=5)
+
+    columns = ("fecha", "nombre", "tipo", "cantidad", "lote")
+    tree = ttk.Treeview(app, columns=columns, show="headings", bootstyle="info")
+    tree.pack(fill='both', expand=True, padx=20, pady=10)
+
+    config_cols = [
+        ("fecha",   "Fecha",       100),
+        ("nombre",  "Nombre",      260),
+        ("tipo",    "Tipo",        80),
+        ("cantidad","Cantidad",    80),
+        ("lote",    "Lote",        150),
+    ]
+    for col, text, width in config_cols:
+        tree.heading(col, text=text)
+        anchor = "center" if col != "nombre" else "w"
+        tree.column(col, width=width, anchor=anchor)
+
+    def cargar_movimientos(*args):
+        for item in tree.get_children():
+            tree.delete(item)
+
+        filtro_nombre = entry_buscar.get().strip().upper()
+        tipo_sel = combo_tipo.get()
+
+        query = "SELECT fecha, nombre, tipo, cantidad, lote FROM movimientos WHERE 1=1"
+        params = []
+
+        if filtro_nombre:
+            query += " AND UPPER(nombre) LIKE ?"
+            params.append(f"%{filtro_nombre}%")
+
+        if tipo_sel != "Todos":
+            query += " AND tipo = ?"
+            params.append(tipo_sel.lower())
+
+        query += " ORDER BY fecha DESC, id DESC"
+
+        conn = sqlite3.connect(DB_PATH)
+        c = conn.cursor()
+        c.execute(query, params)
+        rows = c.fetchall()
+        conn.close()
+
+        for fecha, nombre, tipo, cantidad, lote in rows:
+            try:
+                fecha_fmt = datetime.strptime(fecha, "%Y-%m-%d").strftime("%d/%m/%Y") if fecha else ""
+            except Exception:
+                fecha_fmt = fecha or ""
+            tree.insert(
+                "",
+                "end",
+                values=(fecha_fmt, nombre, tipo.capitalize(), cantidad, lote or "N/A")
+            )
+
+    entry_buscar.bind("<KeyRelease>", cargar_movimientos)
+    combo_tipo.bind("<<ComboboxSelected>>", cargar_movimientos)
+
+    cargar_movimientos()
+
+    ttk.Button(app, text="Volver al menú", bootstyle=SECONDARY,
+               command=abrir_menu_principal).pack(pady=10)
+
+def ver_resumen_uso_insumos():
+    """
+    Muestra por cada insumo:
+    - Cantidad total utilizada (todos los egresos)
+    - Cantidad utilizada en los últimos 30 días
+    """
+    limpiar_ventana()
+    ttk.Label(app, text="Resumen de uso de insumos", font=('Segoe UI', 18)).pack(pady=10)
+
+    frame_busqueda = ttk.Frame(app)
+    frame_busqueda.pack(fill='x', padx=20, pady=(0, 5), anchor="ne")
+
+    ttk.Label(frame_busqueda, text="Buscar:", font=("Segoe UI", 11)).pack(side="left", padx=(0, 5))
+    entry_busqueda = ttk.Entry(frame_busqueda, font=("Segoe UI", 11), width=30)
+    entry_busqueda.pack(side="left", padx=(0, 5))
+
+    columns = ("nombre", "total_usado", "usado_30")
+    tree = ttk.Treeview(app, columns=columns, show="headings", bootstyle="info")
+    tree.pack(fill='both', expand=True, padx=20, pady=10)
+
+    tree.heading("nombre", text="Nombre")
+    tree.heading("total_usado", text="Total utilizado")
+    tree.heading("usado_30", text="Utilizado últimos 30 días")
+
+    tree.column("nombre", width=260, anchor="w")
+    tree.column("total_usado", width=130, anchor="center")
+    tree.column("usado_30", width=180, anchor="center")
+
+    def cargar_datos(filtro_texto=""):
+        for item in tree.get_children():
+            tree.delete(item)
+
+        fecha_limite = (datetime.today() - timedelta(days=30)).strftime("%Y-%m-%d")
+
+        conn = sqlite3.connect(DB_PATH)
+        c = conn.cursor()
+        c.execute("""
+            SELECT nombre,
+                   SUM(CASE WHEN tipo = 'egreso' THEN cantidad ELSE 0 END) AS total_egreso,
+                   SUM(CASE WHEN tipo = 'egreso' AND fecha >= ? THEN cantidad ELSE 0 END) AS egreso_30
+            FROM movimientos
+            GROUP BY nombre
+            ORDER BY nombre ASC
+        """, (fecha_limite,))
+        rows = c.fetchall()
+        conn.close()
+
+        filtro_texto = filtro_texto.lower().strip()
+
+        for nombre, total, ult_30 in rows:
+            if filtro_texto and filtro_texto not in nombre.lower():
+                continue
+            tree.insert(
+                "",
+                "end",
+                values=(nombre, total or 0, ult_30 or 0)
+            )
+
+    def filtrar(event=None):
+        texto = entry_busqueda.get()
+        cargar_datos(texto)
+
+    entry_busqueda.bind("<KeyRelease>", filtrar)
+    entry_busqueda.bind("<Return>", filtrar)
+
+    cargar_datos()
+
+    ttk.Button(app, text="Volver al menú", bootstyle=SECONDARY,
+               command=abrir_menu_principal).pack(pady=10)
+
+
 
 def editar_insumos():
     limpiar_ventana()
@@ -745,6 +947,8 @@ def abrir_menu_principal():
     ttk.Button(app, text="Elementos vencidos", width=30, bootstyle=SECONDARY, command=mostrar_vencidos).pack(pady=10)
     ttk.Button(app, text="Agregar insumo", width=30, bootstyle=INFO, command=agregar_insumo).pack(pady=10)
     ttk.Button(app, text="Modificar/Eliminar Insumo", width=30, bootstyle=WARNING, command=editar_insumos).pack(pady=10)
+    ttk.Button(app, text="Historial de movimientos", width=30, bootstyle="primary-outline", command=ver_historial_movimientos).pack(pady=10)
+    ttk.Button(app, text="Resumen de uso de insumos", width=30, bootstyle="info-toolbutton", command=ver_resumen_uso_insumos).pack(pady=10)
 
     # Leyenda de colores - productos por vencer
     frame_leyenda = ttk.Frame(app)
