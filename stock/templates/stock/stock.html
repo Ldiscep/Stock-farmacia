@@ -1,0 +1,76 @@
+{% extends "stock/base.html" %}
+{% load farmacia %}
+{% block titulo %}Stock{% endblock %}
+{% block contenido %}
+<div class="encabezado">
+  <div><h1>Stock</h1><p>Cuánto hay de cada insumo, en qué lotes y cuándo vencen.</p></div>
+  <div class="acciones">
+    {% if puede.exportar %}<a class="btn" href="{% url 'exportar' %}" id="btn-exportar">{% icono "descargar" %}Exportar a Excel</a>{% endif %}
+  </div>
+</div>
+
+<section class="panel">
+  <form class="filtros" method="get" id="filtros-stock">
+    <div class="campo campo-buscar"><label for="f-q">Buscar</label>
+      <input type="search" id="f-q" name="q" value="{{ q }}" placeholder="Nombre, código, lote o marca"></div>
+    <div class="campo"><label for="f-orden">Ordenar por</label>
+      <select id="f-orden" name="orden" onchange="this.form.submit()">
+        <option value="">Nombre</option>
+        <option value="vto" {% if request.GET.orden == "vto" %}selected{% endif %}>Próximo vencimiento</option>
+        <option value="stock" {% if request.GET.orden == "stock" %}selected{% endif %}>Menos stock primero</option>
+        <option value="-stock" {% if request.GET.orden == "-stock" %}selected{% endif %}>Más stock primero</option>
+      </select></div>
+    <input type="hidden" name="estado" value="{{ estado }}">
+    <button class="btn" type="submit">Buscar</button>
+  </form>
+  <div class="filtros" style="padding-top:.6rem;padding-bottom:.6rem" id="pestanias-stock">
+    <nav class="pestanias" aria-label="Filtrar por estado">
+      <a href="?q={{ q|urlencode }}" {% if not estado %}aria-current="true"{% endif %}>Todos</a>
+      <a href="?q={{ q|urlencode }}&estado=con_stock" {% if estado == "con_stock" %}aria-current="true"{% endif %}>Con stock</a>
+      <a href="?q={{ q|urlencode }}&estado=vence_pronto" {% if estado == "vence_pronto" %}aria-current="true"{% endif %}>Vencen en {{ DIAS_AVISO }} días</a>
+      <a href="?q={{ q|urlencode }}&estado=sin_stock" {% if estado == "sin_stock" %}aria-current="true"{% endif %}>Sin stock</a>
+    </nav>
+  </div>
+
+  {% if pagina.object_list %}
+  <div class="tabla-envoltura">
+    <table class="tabla" id="tabla-stock">
+      <thead><tr><th>Insumo</th><th class="der">Stock</th><th>Lotes disponibles</th><th class="no-imprimir"></th></tr></thead>
+      <tbody>
+      {% for i in pagina %}
+        <tr data-vto="{{ i.proximo_vto|estado_vto }}">
+          <td><a class="fila-titulo" href="{% url 'insumo' i.pk %}">{{ i.nombre }}</a><span class="sub">{{ i.codigo }}</span></td>
+          <td class="cantidad">{% if i.stock %}{{ i.stock }}{% else %}<span class="estado">Sin stock</span>{% endif %}</td>
+          <td>
+            {% for l in i.lotes_disponibles|slice:":3" %}
+              <div style="display:flex;gap:.6rem;align-items:baseline;flex-wrap:wrap;margin-bottom:.25rem">
+                {% impresion_lote l.numero l.fecha_vencimiento %}
+                <span class="chico tenue">{{ l.marca }} · <span class="num">{{ l.cantidad }}</span> u.</span>
+              </div>
+            {% empty %}<span class="tenue">—</span>{% endfor %}
+            {% if i.lotes_disponibles|length > 3 %}<a class="chico" href="{% url 'insumo' i.pk %}">y {{ i.lotes_disponibles|length|add:"-3" }} lote(s) más</a>{% endif %}
+          </td>
+          <td class="der no-imprimir" style="white-space:nowrap">
+            {% if puede.ingresos_registrar %}<a class="btn btn-chico" href="{% url 'ingreso_nuevo' %}?insumo={{ i.pk }}" title="Ingresar {{ i.nombre }}">+ Ingreso</a>{% endif %}
+            {% if puede.egresos_registrar and i.stock %}<a class="btn btn-chico" href="{% url 'egreso_nuevo' %}?insumo={{ i.pk }}" title="Egresar {{ i.nombre }}">− Egreso</a>{% endif %}
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% include "stock/_paginacion.html" %}
+  {% else %}
+    <div class="panel-vacio"><strong>No hay insumos que coincidan</strong>Probá con otra búsqueda o quitá el filtro.</div>
+  {% endif %}
+</section>
+{% endblock %}
+
+{% block tour %}
+<p data-titulo="Stock">Acá ves la existencia real de cada insumo: la suma de sus lotes. Lo vencido ya no se cuenta.</p>
+<p data-objetivo="#filtros-stock" data-titulo="Buscar y ordenar">Buscá por nombre, código, número de lote o marca. Ordená por próximo vencimiento para ver qué usar primero.</p>
+<p data-objetivo="#pestanias-stock" data-titulo="Filtros rápidos">Mostrá solo lo que tiene stock, lo que vence en los próximos {{ DIAS_AVISO }} días o lo que se terminó.</p>
+<p data-objetivo="#tabla-stock" data-titulo="Lotes y vencimiento">Cada lote aparece como en la caja: <strong>LOT</strong> y <strong>VTO</strong>. La franja de color a la izquierda avisa: rojo, vencido; naranja, vence en {{ DIAS_ALERTA }} días o menos; amarillo, en {{ DIAS_AVISO }} días o menos.</p>
+<p data-objetivo="#tabla-stock tbody tr:first-child td:last-child" data-titulo="Ingreso y egreso rápido">Desde cada fila podés registrar un ingreso o un egreso de ese insumo, con el producto ya elegido.</p>
+<p data-objetivo="#btn-exportar" data-titulo="Exportar a Excel">Descarga un Excel con el stock, los lotes, las entradas, las salidas, las notas de pedido y los vencidos.</p>
+{% endblock %}

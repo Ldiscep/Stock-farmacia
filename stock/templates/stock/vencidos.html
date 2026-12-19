@@ -1,0 +1,47 @@
+{% extends "stock/base.html" %}
+{% load farmacia %}
+{% block titulo %}Vencidos{% endblock %}
+{% block contenido %}
+<div class="encabezado">
+  <div><h1>Vencidos</h1><p>Lotes que se retiraron del stock automáticamente al pasar su fecha de vencimiento.</p></div>
+</div>
+<section class="panel">
+  <form class="filtros" method="get" id="filtros-vencidos">
+    <div class="campo campo-buscar"><label for="f-q">Buscar</label>
+      <input type="search" id="f-q" name="q" value="{{ request.GET.q }}" placeholder="Insumo, lote o marca"></div>
+    <div class="campo"><label for="f-desde">Detectado desde</label><input type="date" id="f-desde" name="desde" value="{{ request.GET.desde }}"></div>
+    <div class="campo"><label for="f-hasta">Hasta</label><input type="date" id="f-hasta" name="hasta" value="{{ request.GET.hasta }}"></div>
+    <div class="campo"><label for="f-estado">Mostrar</label>
+      <select id="f-estado" name="estado"><option value="">Todos</option><option value="pendientes" {% if request.GET.estado == "pendientes" %}selected{% endif %}>Sin recuperar</option></select></div>
+    <button class="btn" type="submit">Filtrar</button>
+  </form>
+  {% if pagina.object_list %}
+  <div class="tabla-envoltura">
+    <table class="tabla" id="tabla-vencidos">
+      <thead><tr><th>Insumo</th><th>Lote y vencimiento</th><th class="der">Cantidad</th><th>Detectado</th><th>Estado</th><th></th></tr></thead>
+      <tbody>
+      {% for v in pagina %}
+        <tr {% if not v.recuperado %}data-vto="vencido"{% endif %}>
+          <td><a class="fila-titulo" href="{% url 'insumo' v.lote.insumo_id %}">{{ v.lote.insumo }}</a><span class="sub">{{ v.lote.marca }}</span></td>
+          <td>{% impresion_lote v.lote.numero v.lote.fecha_vencimiento %}</td>
+          <td class="cantidad">{{ v.cantidad }}</td>
+          <td>{{ v.detectado|date:"d/m/Y" }}</td>
+          <td>{% if v.recuperado %}<span class="estado estado-alerta">Recuperado</span><span class="sub">{{ v.recuperado_por|nombre_usuario }}: {{ v.motivo_recuperacion }}</span>{% else %}<span class="estado estado-peligro">Fuera de stock</span>{% endif %}</td>
+          <td class="der">{% if puede.vencidos_recuperar and not v.recuperado %}<a class="btn btn-chico" href="{% url 'vencido_recuperar' v.pk %}">Recuperar</a>{% endif %}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% include "stock/_paginacion.html" %}
+  {% else %}
+    <div class="panel-vacio"><strong>No hay vencidos{% if request.GET %} con estos filtros{% endif %}</strong>Cada día, al abrir el sistema, se retiran del stock los lotes cuya fecha ya pasó.</div>
+  {% endif %}
+</section>
+{% endblock %}
+
+{% block tour %}
+<p data-titulo="Vencidos">Todos los días, la primera vez que alguien usa el sistema, los lotes con fecha de vencimiento anterior a hoy salen del stock y aparecen acá. Un producto que vence hoy todavía se puede usar.</p>
+<p data-objetivo="#filtros-vencidos" data-titulo="Filtrar">Buscá por insumo o lote y mostrá solo los que no se recuperaron.</p>
+<p data-objetivo="#tabla-vencidos" data-titulo="Recuperar">Si un lote se marcó vencido por error (por ejemplo, la fecha se cargó mal), «Recuperar» lo devuelve al stock. Hay que indicar el motivo y queda registrado quién lo hizo.</p>
+{% endblock %}

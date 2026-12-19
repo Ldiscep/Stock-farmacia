@@ -1,0 +1,52 @@
+{% extends "stock/base.html" %}
+{% load farmacia %}
+{% block titulo %}Insumos{% endblock %}
+{% block contenido %}
+<div class="encabezado"><div><h1>Insumos</h1><p>El catálogo de productos que se manejan. Un insumo con historial no se borra: se desactiva.</p></div></div>
+
+<div class="rejilla">
+  <section class="panel col-4" id="nuevo-insumo">
+    <div class="panel-cab"><h2>Agregar insumo</h2></div>
+    <form method="post" class="panel-cuerpo" novalidate>{% csrf_token %}
+      {% include "stock/_errores_form.html" %}
+      {% include "stock/_campo.html" with campo=form.nombre %}
+      {% include "stock/_campo.html" with campo=form.codigo %}
+      <button class="btn btn-primario" type="submit">Agregar insumo</button>
+    </form>
+  </section>
+
+  <section class="panel col-8">
+    <form class="filtros" method="get">
+      <div class="campo campo-buscar"><label for="f-q">Buscar</label><input type="search" id="f-q" name="q" value="{{ request.GET.q }}" placeholder="Nombre o código"></div>
+      <label class="checks" style="display:flex;gap:.4rem;align-items:center;margin:0 0 .5rem"><input type="checkbox" name="inactivos" value="1" {% if request.GET.inactivos == "1" %}checked{% endif %} onchange="this.form.submit()"> Ver desactivados</label>
+      <button class="btn" type="submit">Buscar</button>
+    </form>
+    <div class="tabla-envoltura">
+    <table class="tabla" id="tabla-insumos">
+      <thead><tr><th>Insumo</th><th class="der">Stock</th><th>Estado</th><th></th></tr></thead>
+      <tbody>
+      {% for i in pagina %}
+        <tr>
+          <td><a class="fila-titulo" href="{% url 'insumo' i.pk %}">{{ i.nombre }}</a><span class="sub">{{ i.codigo }}</span></td>
+          <td class="cantidad">{{ i.stock }}</td>
+          <td>{% if i.activo %}<span class="estado estado-ok">Activo</span>{% else %}<span class="estado">Desactivado</span>{% endif %}</td>
+          <td class="der" style="white-space:nowrap">
+            <a class="btn btn-chico" href="{% url 'insumo_editar' i.pk %}">Editar</a>
+            <form method="post" action="{% url 'insumo_activar' i.pk %}" style="display:inline" {% if i.activo %}data-confirmar="¿Desactivar {{ i.nombre }}? No va a aparecer para nuevos ingresos, egresos ni pedidos."{% endif %}>{% csrf_token %}
+              <button class="btn btn-chico {% if i.activo %}btn-peligro{% endif %}" type="submit">{% if i.activo %}Desactivar{% else %}Reactivar{% endif %}</button></form>
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+    {% include "stock/_paginacion.html" %}
+  </section>
+</div>
+{% endblock %}
+
+{% block tour %}
+<p data-titulo="Insumos">El catálogo de productos. Solo se muestran los insumos activos en ingresos, egresos y notas de pedido.</p>
+<p data-objetivo="#nuevo-insumo" data-titulo="Agregar">Poné el nombre; el código es opcional (si no lo ponés se genera uno). No puede haber dos insumos con el mismo nombre o código.</p>
+<p data-objetivo="#tabla-insumos" data-titulo="Editar o desactivar">Podés corregir el nombre o el código sin perder el historial. Desactivar oculta el insumo sin borrar sus movimientos; solo se puede si no tiene stock.</p>
+{% endblock %}

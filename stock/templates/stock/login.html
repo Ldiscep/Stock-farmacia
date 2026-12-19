@@ -1,0 +1,13 @@
+{% extends "stock/_pantalla_suelta.html" %}
+{% block titulo %}Ingresar{% endblock %}
+{% block contenido %}
+<h2>Ingresar</h2>
+<p>Usá tu usuario y contraseña. Si no tenés uno, pedíselo a quien administra el sistema.</p>
+{% if form.errors %}<div class="errores-form" role="alert">Usuario o contraseña incorrectos. Revisá las mayúsculas y volvé a intentar.</div>{% endif %}
+<form method="post" class="form-ancho">{% csrf_token %}
+  <input type="hidden" name="next" value="{{ next }}">
+  <div class="campo"><label for="id_username">Usuario</label><input type="text" name="username" id="id_username" autofocus autocomplete="username" required value="{{ form.username.value|default:'' }}"></div>
+  <div class="campo"><label for="id_password">Contraseña</label><input type="password" name="password" id="id_password" autocomplete="current-password" required></div>
+  <button class="btn btn-primario" type="submit" style="width:100%;padding:.8rem">Ingresar</button>
+</form>
+{% endblock %}

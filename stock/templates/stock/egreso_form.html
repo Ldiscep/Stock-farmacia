@@ -1,0 +1,36 @@
+{% extends "stock/base.html" %}
+{% load farmacia %}
+{% block titulo %}Registrar egreso{% endblock %}
+{% block contenido %}
+<div class="miga"><a href="{% url 'egresos' %}">Salidas</a></div>
+<div class="encabezado">
+  <div><h1>Registrar egreso</h1><p>Sacá mercadería del stock e indicá adónde va.</p></div>
+</div>
+
+<form method="post" class="panel form-ancho" novalidate>{% csrf_token %}
+  <div class="panel-cuerpo">
+    {% include "stock/_errores_form.html" %}
+    {% include "stock/_campo.html" with campo=form.insumo id_tour="t-insumo" %}
+    <p id="info-stock" class="chico" style="margin:-.6rem 0 1rem;color:var(--quirofano);font-weight:600" aria-live="polite"></p>
+    <div class="fila-campos">
+      {% include "stock/_campo.html" with campo=form.cantidad id_tour="t-cantidad" %}
+      {% include "stock/_campo.html" with campo=form.destino id_tour="t-destino" %}
+    </div>
+    {% include "stock/_campo.html" with campo=form.lote id_tour="t-lote" %}
+    {% include "stock/_campo.html" with campo=form.observaciones %}
+    <div class="form-acciones">
+      <button class="btn btn-salida" type="submit">Registrar egreso</button>
+      <button class="btn" type="submit" name="otro" value="1">Registrar y cargar otro</button>
+      <a class="btn btn-texto" href="{% url 'egresos' %}">Cancelar</a>
+    </div>
+  </div>
+</form>
+{% endblock %}
+
+{% block tour %}
+<p data-titulo="Registrar un egreso">Cada egreso descuenta del stock y queda registrado con fecha, hora, destino y tu usuario.</p>
+<p data-objetivo="#t-insumo" data-titulo="Producto">Buscalo por nombre o código. Debajo vas a ver cuánto stock hay disponible.</p>
+<p data-objetivo="#t-cantidad" data-titulo="Cantidad">No puede superar el stock disponible (o el del lote, si elegís uno).</p>
+<p data-objetivo="#t-destino" data-titulo="Destino">Obligatorio: adónde va la mercadería (Sala A, B, C, D o Depósito PA). La lista se edita en Gestión → Destinos.</p>
+<p data-objetivo="#t-lote" data-titulo="Lote">Dejalo en «Automático» y el sistema descuenta primero del lote que vence antes. Elegí un lote solo si sacás uno en particular.</p>
+{% endblock %}

@@ -1,0 +1,57 @@
+{% extends "stock/base.html" %}
+{% load farmacia %}
+{% block titulo %}Notas de pedido{% endblock %}
+{% block contenido %}
+<div class="encabezado">
+  <div><h1>Notas de pedido</h1><p>Lo que se compró. Depósito va tildando cada producto a medida que llega y así entra al stock.</p></div>
+  <div class="acciones">
+    {% if puede.pedidos_gestionar %}<a class="btn btn-primario" href="{% url 'pedido_nuevo' %}" id="btn-nuevo-pedido">{% icono "mas" %}Nueva nota de pedido</a>{% endif %}
+  </div>
+</div>
+
+<section class="panel">
+  <form class="filtros" method="get" id="filtros-pedidos">
+    <div class="campo campo-buscar"><label for="f-q">Buscar</label>
+      <input type="search" id="f-q" name="q" value="{{ request.GET.q }}" placeholder="Proveedor, comprobante o producto"></div>
+    <div class="campo"><label for="f-desde">Desde</label><input type="date" id="f-desde" name="desde" value="{{ request.GET.desde }}"></div>
+    <div class="campo"><label for="f-hasta">Hasta</label><input type="date" id="f-hasta" name="hasta" value="{{ request.GET.hasta }}"></div>
+    <input type="hidden" name="estado" value="{{ estado }}">
+    <button class="btn" type="submit">Filtrar</button>
+  </form>
+  <div class="filtros" style="padding-top:.6rem;padding-bottom:.6rem">
+    <nav class="pestanias" aria-label="Filtrar por estado" id="pestanias-pedidos">
+      <a href="?estado=abiertos" {% if estado == "abiertos" %}aria-current="true"{% endif %}>Por recibir</a>
+      {% for v, t in estados %}<a href="?estado={{ v }}" {% if estado == v %}aria-current="true"{% endif %}>{{ t }}</a>{% endfor %}
+      <a href="?estado=todos" {% if estado == "todos" %}aria-current="true"{% endif %}>Todas</a>
+    </nav>
+  </div>
+  {% if pagina.object_list %}
+  <div class="tabla-envoltura">
+    <table class="tabla" id="tabla-pedidos">
+      <thead><tr><th>N°</th><th>Proveedor</th><th>Fecha</th><th>Recepción</th><th>Estado</th></tr></thead>
+      <tbody>
+      {% for p in pagina %}
+        <tr>
+          <td class="num" style="font-size:1.05rem">{{ p.pk }}</td>
+          <td><a class="fila-titulo" href="{% url 'pedido' p.pk %}">{{ p.proveedor }}</a>{% if p.numero_comprobante %}<span class="sub">Comprobante {{ p.numero_comprobante }}</span>{% endif %}</td>
+          <td>{{ p.fecha|date:"d/m/Y" }}<span class="sub">{{ p.creado_por|nombre_usuario }}</span></td>
+          <td><div class="progreso"><div class="progreso-barra"><span style="width:{% widthratio p.items_listos p.cant_items 100 %}%"></span></div><small>{{ p.items_listos }}/{{ p.cant_items }} productos</small></div></td>
+          <td>{% include "stock/_estado_pedido.html" with estado=p.estado texto=p.get_estado_display %}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% include "stock/_paginacion.html" %}
+  {% else %}
+    <div class="panel-vacio"><strong>No hay notas de pedido {% if estado == "abiertos" %}por recibir{% endif %}</strong>{% if puede.pedidos_gestionar %}Cargá una con «Nueva nota de pedido» cuando hagas una compra.{% endif %}</div>
+  {% endif %}
+</section>
+{% endblock %}
+
+{% block tour %}
+<p data-titulo="Notas de pedido">El circuito de compras: quien compra carga la nota de pedido; cuando la mercadería llega, depósito la abre y va tildando cada producto. Al tildarlo completa lote, vencimiento, marca y ANMAT, y entra al stock.</p>
+<p data-objetivo="#pestanias-pedidos" data-titulo="Estados">«Por recibir» muestra las pendientes y las recibidas en parte. Una nota se completa sola cuando todos sus productos están tildados.</p>
+<p data-objetivo="#tabla-pedidos thead" data-titulo="Progreso">La barra muestra cuántos productos de la nota ya están completos.</p>
+<p data-objetivo="#btn-nuevo-pedido" data-titulo="Nueva nota de pedido">Cargá el proveedor y los productos con sus cantidades.</p>
+{% endblock %}

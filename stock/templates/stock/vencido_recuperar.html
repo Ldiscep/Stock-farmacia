@@ -1,0 +1,19 @@
+{% extends "stock/base.html" %}
+{% load farmacia %}
+{% block titulo %}Recuperar lote vencido{% endblock %}
+{% block contenido %}
+<div class="miga"><a href="{% url 'vencidos' %}">Vencidos</a></div>
+<div class="encabezado"><div><h1>Recuperar lote vencido</h1>
+  <p>Vuelve a poner en stock {{ vencido.cantidad }} u. de {{ vencido.lote.insumo }}. Usalo solo si el producto en realidad no está vencido.</p></div></div>
+<form method="post" class="panel form-ancho">{% csrf_token %}
+  <div class="panel-cuerpo">
+    <p>{% impresion_lote vencido.lote.numero vencido.lote.fecha_vencimiento %} <span class="tenue">{{ vencido.lote.marca }}</span></p>
+    {% include "stock/_errores_form.html" %}
+    {% include "stock/_campo.html" with campo=form.motivo %}
+    <div class="form-acciones">
+      <button class="btn btn-primario" type="submit">Recuperar y devolver al stock</button>
+      <a class="btn btn-texto" href="{% url 'vencidos' %}">Cancelar</a>
+    </div>
+  </div>
+</form>
+{% endblock %}

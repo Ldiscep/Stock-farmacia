@@ -1,0 +1,99 @@
+{% load static farmacia %}<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block titulo %}Inicio{% endblock %} · Farmacia</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%230F5257'/%3E%3Cpath d='M10 4h4v2.5l1.2 2V18a1.5 1.5 0 0 1-1.5 1.5h-3.4A1.5 1.5 0 0 1 8.8 18V8.5l1.2-2z' fill='white'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="{% static 'stock/css/app.css' %}">
+</head>
+<body>
+{% include "stock/_iconos.html" %}
+<div class="app" id="app">
+  <aside class="lateral" aria-label="Menú principal">
+    <a class="marca" href="{% url 'inicio' %}">{% icono "ampolla" %}<span>Farmacia<small>Control de stock</small></span></a>
+    <nav class="nav" data-tour-nav>
+      <a href="{% url 'inicio' %}" {% actual "/" %}>{% icono "inicio" %}Inicio</a>
+      <a href="{% url 'stock' %}" {% actual "/stock/" %} id="nav-stock">{% icono "stock" %}Stock</a>
+      <a href="{% url 'ingresos' %}" {% actual "/entradas/" %} id="nav-entradas">{% icono "entrada" %}Entradas</a>
+      <a href="{% url 'egresos' %}" {% actual "/salidas/" %} id="nav-salidas">{% icono "salida" %}Salidas</a>
+      <a href="{% url 'pedidos' %}" {% actual "/pedidos/" %} id="nav-pedidos">{% icono "pedido" %}Notas de pedido{% if pedidos_abiertos %}<span class="contador" title="Pedidos sin completar">{{ pedidos_abiertos }}</span>{% endif %}</a>
+      <a href="{% url 'vencidos' %}" {% actual "/vencidos/" %} id="nav-vencidos">{% icono "vencido" %}Vencidos</a>
+      {% if puede.insumos_gestionar or puede.usuarios_gestionar %}
+        <div class="nav-grupo">Gestión</div>
+        {% if puede.insumos_gestionar %}
+          <a href="{% url 'insumos' %}" {% actual "/gestion/insumos/" %}>{% icono "insumos" %}Insumos</a>
+          <a href="{% url 'destinos' %}" {% actual "/gestion/destinos/" %}>{% icono "destino" %}Destinos</a>
+        {% endif %}
+        {% if puede.usuarios_gestionar %}
+          <a href="{% url 'usuarios' %}" {% actual "/gestion/usuarios/" %}>{% icono "usuarios" %}Usuarios</a>
+        {% endif %}
+      {% endif %}
+    </nav>
+    <div class="lateral-pie">
+      <div class="usuario-actual"><strong>{{ user|nombre_usuario }}</strong><span class="tenue">{{ user.username }}</span></div>
+      <nav class="nav" style="padding:0">
+        <a href="{% url 'ayuda' %}" {% actual "/ayuda/" %}>{% icono "ayuda" %}Guía de uso</a>
+        <a href="{% url 'cuenta' %}" {% actual "/mi-cuenta/" %}>{% icono "cuenta" %}Mi contraseña</a>
+      </nav>
+      <form method="post" action="{% url 'logout' %}">{% csrf_token %}
+        <button class="btn btn-lateral" type="submit">{% icono "salir" %}Cerrar sesión</button>
+      </form>
+    </div>
+  </aside>
+
+  <div class="principal">
+    <header class="superior">
+      <button class="btn btn-chico menu-movil" type="button" data-menu-movil aria-label="Abrir menú">{% icono "menu" %}</button>
+      <form class="buscador-global" action="{% url 'buscar' %}" role="search" id="buscador-global">
+        {% icono "buscar" %}
+        <label class="sr-only" for="q-global">Buscar insumo</label>
+        <input type="search" id="q-global" name="q" placeholder="Buscar insumo por nombre o código" autocomplete="off">
+      </form>
+      <div class="acciones-rapidas">
+        {% if puede.ingresos_registrar %}<a class="btn btn-primario" href="{% url 'ingreso_nuevo' %}" id="rapido-ingreso">{% icono "entrada" %}<span>Ingreso</span></a>{% endif %}
+        {% if puede.egresos_registrar %}<a class="btn btn-salida" href="{% url 'egreso_nuevo' %}" id="rapido-egreso">{% icono "salida" %}<span>Egreso</span></a>{% endif %}
+        <button class="btn btn-ayuda" type="button" data-tour-iniciar title="Tutorial de esta pantalla" aria-label="Ver el tutorial de esta pantalla">?</button>
+      </div>
+    </header>
+
+    <main class="contenido" id="contenido">
+      {% if messages %}
+        <div class="mensajes" role="status">
+          {% for m in messages %}
+            <div class="mensaje mensaje-{{ m.tags }}"><span>{{ m }}</span><button type="button" aria-label="Cerrar aviso" data-cerrar-mensaje>&times;</button></div>
+          {% endfor %}
+        </div>
+      {% endif %}
+      {% block contenido %}{% endblock %}
+    </main>
+  </div>
+</div>
+
+{% comment %}
+  Pasos del tutorial de esta pantalla, en orden:
+  <p data-objetivo="selector CSS" data-titulo="Título">Texto</p>
+  Sin data-objetivo el paso se muestra centrado. Si el elemento no existe
+  (por ejemplo, el usuario no tiene ese permiso) el paso se saltea.
+{% endcomment %}
+<div hidden id="tour-pasos">{% block tour %}{% endblock %}</div>
+
+{% if mostrar_bienvenida %}
+<dialog class="dialogo-bienvenida" id="bienvenida">
+  <div class="cuerpo">
+    <h2>Hola, {{ user.first_name|default:user.username }}</h2>
+    <p>Este es el sistema de control de stock de la farmacia. En cada pantalla tenés el botón <strong>?</strong> arriba a la derecha: te muestra paso a paso para qué sirve cada parte.</p>
+    <p class="tenue chico">También podés leer la guía completa cuando quieras, desde «Guía de uso» en el menú.</p>
+    <div class="form-acciones">
+      <button class="btn btn-primario" type="button" data-bienvenida="tour">Ver el tutorial ahora</button>
+      <button class="btn" type="button" data-bienvenida="cerrar">Más tarde</button>
+    </div>
+  </div>
+</dialog>
+{% endif %}
+<script>window.FARMACIA = {csrf: "{{ csrf_token }}", urlVisto: "{% url 'tutorial_visto' %}", urlAyuda: "{% url 'ayuda' %}"};</script>
+<script src="{% static 'stock/js/tutorial.js' %}"></script>
+<script src="{% static 'stock/js/app.js' %}"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

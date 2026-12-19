@@ -1,0 +1,34 @@
+{% extends "stock/base.html" %}
+{% load farmacia %}
+{% block titulo %}Usuarios{% endblock %}
+{% block contenido %}
+<div class="encabezado">
+  <div><h1>Usuarios</h1><p>Quién puede entrar al sistema y qué puede hacer. Todos pueden consultar stock y listados.</p></div>
+  <div class="acciones"><a class="btn btn-primario" href="{% url 'usuario_nuevo' %}" id="btn-nuevo-usuario">{% icono "mas" %}Nuevo usuario</a></div>
+</div>
+<section class="panel">
+  <div class="tabla-envoltura">
+  <table class="tabla" id="tabla-usuarios">
+    <thead><tr><th>Persona</th><th>Rol</th><th>Puede</th><th>Último ingreso</th><th></th></tr></thead>
+    <tbody>
+    {% for u in usuarios %}
+      <tr>
+        <td><strong>{{ u|nombre_usuario }}</strong><span class="sub">{{ u.username }}{% if u == user %} · vos{% endif %}</span></td>
+        <td>{% if u.is_active %}{{ u.nombre_rol }}{% else %}<span class="estado">Inactivo</span>{% endif %}</td>
+        <td class="chico">{% if u.lista_permisos|length == total_permisos %}Todo{% else %}{{ u.lista_permisos|join:", "|default:"Solo consultar" }}{% endif %}</td>
+        <td class="chico">{{ u.last_login|date:"d/m/Y H:i"|default:"Nunca" }}</td>
+        <td class="der"><a class="btn btn-chico" href="{% url 'usuario_editar' u.pk %}">Editar</a></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+{% endblock %}
+
+{% block tour %}
+<p data-titulo="Usuarios">Cada persona entra con su usuario; así cada movimiento queda firmado.</p>
+<p data-objetivo="#tabla-usuarios thead" data-titulo="Rol y permisos">El rol es una plantilla (Administrador, Compras, Depósito, Consulta). A cada persona le podés sumar o quitar permisos sueltos.</p>
+<p data-objetivo="#btn-nuevo-usuario" data-titulo="Nuevo usuario">Creá el usuario con una contraseña inicial y pasásela a la persona; después la puede cambiar desde «Mi contraseña».</p>
+<p data-titulo="Si alguien deja de trabajar">Editalo y destildá «Activo»: no va a poder entrar, pero su historial se conserva.</p>
+{% endblock %}

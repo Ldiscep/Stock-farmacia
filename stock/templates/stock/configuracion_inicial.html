@@ -1,0 +1,16 @@
+{% extends "stock/_pantalla_suelta.html" %}
+{% block titulo %}Configuración inicial{% endblock %}
+{% block contenido %}
+<h2>Configuración inicial</h2>
+<p>Todavía no hay usuarios. Creá el tuyo: va a ser el administrador, con todos los permisos. Después vas a poder crear los usuarios del resto del equipo.</p>
+{% include "stock/_errores_form.html" %}
+<form method="post" class="form-ancho">{% csrf_token %}
+  {% include "stock/_campo.html" with campo=form.first_name %}
+  {% include "stock/_campo.html" with campo=form.username %}
+  <div class="fila-campos">
+    {% include "stock/_campo.html" with campo=form.password1 %}
+    {% include "stock/_campo.html" with campo=form.password2 %}
+  </div>
+  <button class="btn btn-primario" type="submit" style="width:100%;padding:.8rem">Crear administrador y entrar</button>
+</form>
+{% endblock %}

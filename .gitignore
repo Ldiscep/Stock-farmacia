@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Datos locales (base, clave secreta, respaldos, log): no versionar
+datos/
+farmacia.db
+farmacia.log
+respaldo_*/
+stock_farmacia_*.xlsx
+*.rar

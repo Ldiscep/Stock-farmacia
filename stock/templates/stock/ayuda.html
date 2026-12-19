@@ -1,0 +1,140 @@
+{% extends "stock/base.html" %}
+{% load farmacia %}
+{% block titulo %}Guía de uso{% endblock %}
+{% block contenido %}
+<div class="encabezado">
+  <div><h1>Guía de uso</h1><p>Cómo se usa cada parte del sistema. En cualquier pantalla, el botón <strong>?</strong> de arriba a la derecha te muestra un recorrido guiado de esa pantalla.</p></div>
+</div>
+
+<div class="guia">
+  <nav class="guia-indice" aria-label="Secciones de la guía">
+    <a href="#empezar">Para empezar</a>
+    <a href="#stock">Consultar el stock</a>
+    <a href="#pedidos">Notas de pedido</a>
+    <a href="#recibir">Recibir un pedido</a>
+    <a href="#ingreso">Ingreso sin pedido</a>
+    <a href="#egreso">Egreso</a>
+    <a href="#listados">Entradas y salidas</a>
+    <a href="#vencidos">Vencidos</a>
+    <a href="#excel">Exportar a Excel</a>
+    <a href="#catalogo">Insumos y destinos</a>
+    <a href="#usuarios">Usuarios y permisos</a>
+    <a href="#dudas">Problemas frecuentes</a>
+  </nav>
+
+  <div>
+    <section id="empezar">
+      <h2>Para empezar</h2>
+      <p>Cada persona entra con su propio usuario. Todo lo que se registra (entradas, salidas, recepciones, cambios) queda firmado con el usuario y la hora, así que no compartas tu contraseña.</p>
+      <p>Para entrar desde otra computadora de la red, abrí el navegador y escribí la dirección que te pasó quien administra el sistema (por ejemplo <code>http://farmacia-pc:8000</code>).</p>
+      <p>Lo que podés hacer depende de tus permisos. Todos pueden consultar; para registrar movimientos hace falta el permiso correspondiente. Tus permisos están en <a href="{% url 'cuenta' %}">Mi contraseña</a>.</p>
+    </section>
+
+    <section id="stock">
+      <h2>Consultar el stock</h2>
+      <p>En <a href="{% url 'stock' %}">Stock</a> ves cada insumo con su cantidad total y sus lotes. El stock es siempre la suma de los lotes vigentes: lo vencido ya no se cuenta.</p>
+      <p>Cada lote aparece como en la caja: {% impresion_lote "A2391" None %}. La franja de color a la izquierda de la fila indica el vencimiento más próximo: <strong style="color:var(--peligro)">rojo</strong> vencido, <strong style="color:var(--alerta)">naranja</strong> vence en {{ DIAS_ALERTA }} días o menos, <strong style="color:#B58A2B">amarillo</strong> en {{ DIAS_AVISO }} días o menos.</p>
+      <p>Hacé clic en un insumo para ver su ficha: lotes, últimas entradas y salidas.</p>
+      <div class="pie-seccion"><a class="btn btn-chico" href="{% url 'stock' %}">Ir a Stock</a></div>
+    </section>
+
+    <section id="pedidos">
+      <h2>Notas de pedido</h2>
+      <p>Sirven para registrar lo que se compró y controlar que llegue. Requiere el permiso «Gestionar notas de pedido».</p>
+      <ol>
+        <li>Entrá a <a href="{% url 'pedidos' %}">Notas de pedido</a> y tocá <strong>Nueva nota de pedido</strong>.</li>
+        <li>Completá el proveedor y, si lo tenés, el número de comprobante u orden de compra.</li>
+        <li>Agregá cada producto con la cantidad pedida. Usá <strong>Agregar producto</strong> para sumar filas.</li>
+        <li>Guardá. La nota queda en «Por recibir» y depósito la ve en el inicio.</li>
+      </ol>
+      <p>Una nota se puede editar mientras no se haya recibido nada. Si la compra se anula, usá <strong>Cancelar nota</strong>. Con <strong>Imprimir</strong> obtenés una copia en papel.</p>
+    </section>
+
+    <section id="recibir">
+      <h2>Recibir un pedido</h2>
+      <p>Cuando llega la mercadería, depósito la tilda desde la nota de pedido. Requiere el permiso «Recibir pedidos».</p>
+      <ol>
+        <li>Abrí la nota en <a href="{% url 'pedidos' %}">Notas de pedido</a>.</li>
+        <li>En el producto que llegó tocá <strong>Recibir</strong>. Se abre el formulario con el producto y la cantidad pendiente ya cargados.</li>
+        <li>Completá marca, lote, vencimiento, unidades rotas y el resultado de la consulta a ANMAT (ver <a href="#ingreso">Ingreso sin pedido</a>).</li>
+        <li>Confirmá. El producto queda tildado y la mercadería sana entra al stock.</li>
+      </ol>
+      <p>Si llega en partes, recibí cada parte por separado: el tilde queda naranja hasta completar. Si el proveedor no va a mandar lo que falta, usá <strong>Dar por completo</strong>. Cuando todos los productos están tildados, la nota pasa a «Completo» sola.</p>
+    </section>
+
+    <section id="ingreso">
+      <h2>Ingreso sin nota de pedido</h2>
+      <p>Para mercadería que llega sin una nota cargada (donaciones, préstamos, reposiciones). Requiere el permiso «Registrar ingresos». Botón <strong>Ingreso</strong> arriba a la derecha.</p>
+      <ol>
+        <li><strong>Producto</strong>: escribí parte del nombre o el código y elegilo.</li>
+        <li><strong>Marca, lote y vencimiento</strong>: obligatorios, tal como figuran en la caja. No se puede ingresar un producto ya vencido.</li>
+        <li><strong>Cantidad recibida</strong>: todo lo que llegó, incluido lo roto.</li>
+        <li><strong>No conforme (rotura)</strong>: unidades que llegaron rotas o dañadas. Quedan registradas pero no entran al stock.</li>
+        <li><strong>Consulta ANMAT</strong>: consultá si el lote tiene pedido de retiro. Si está bien, elegí <strong>Producto OK</strong>. Si tiene pedido de retiro, elegí <strong>Devolución</strong>: el ingreso queda registrado pero no entra nada al stock.</li>
+      </ol>
+      <p>El recuadro de resumen muestra en todo momento cuántas unidades van a sumar al stock.</p>
+    </section>
+
+    <section id="egreso">
+      <h2>Egreso</h2>
+      <p>Para sacar mercadería del stock. Requiere el permiso «Registrar egresos». Botón <strong>Egreso</strong> arriba a la derecha.</p>
+      <ol>
+        <li>Elegí el producto: debajo aparece el stock disponible.</li>
+        <li>Indicá la cantidad y el <strong>destino</strong> (Sala A, B, C, D o Depósito PA). El destino es obligatorio.</li>
+        <li>Lote: dejalo en <strong>Automático</strong> y se descuenta primero el que vence antes. Elegí un lote solo si sacás uno en particular.</li>
+        <li>Registrá. Si querés cargar varios seguidos, usá <strong>Registrar y cargar otro</strong>.</li>
+      </ol>
+    </section>
+
+    <section id="listados">
+      <h2>Entradas y salidas</h2>
+      <p><a href="{% url 'ingresos' %}">Entradas</a> y <a href="{% url 'egresos' %}">Salidas</a> son el historial completo, con fecha, hora y usuario. No se pueden borrar.</p>
+      <p>Usá los filtros para responder preguntas concretas: «¿qué se mandó a la Sala B en noviembre?» (Salidas, destino Sala B, fechas del mes), «¿qué llegó roto este año?» (Entradas, rotura: con no conformes), «¿qué devoluciones ANMAT hubo?» (Entradas, ANMAT: Devolución).</p>
+    </section>
+
+    <section id="vencidos">
+      <h2>Vencidos</h2>
+      <p>Todos los días, la primera vez que alguien usa el sistema, los lotes con vencimiento anterior a hoy salen del stock y pasan a <a href="{% url 'vencidos' %}">Vencidos</a>. Un producto que vence hoy todavía cuenta.</p>
+      <p>Si un lote se marcó vencido por error (por ejemplo, se cargó mal la fecha), quien tenga el permiso «Recuperar vencidos» puede devolverlo al stock indicando el motivo. Un lote recuperado no se vuelve a vencer automáticamente.</p>
+    </section>
+
+    <section id="excel">
+      <h2>Exportar a Excel</h2>
+      <p>El botón <strong>Exportar a Excel</strong> (en Stock, Entradas o Salidas) descarga un archivo con seis hojas: Stock, Stock por lote, Entradas, Salidas, Pedidos y Vencidos. Las fechas son fechas reales de Excel, así que se pueden ordenar y filtrar. Requiere el permiso «Exportar a Excel».</p>
+    </section>
+
+    <section id="catalogo">
+      <h2>Insumos y destinos</h2>
+      <p>Con el permiso «Gestionar insumos y destinos» aparece la sección Gestión en el menú.</p>
+      <p><strong>Insumos</strong>: agregá productos nuevos (el código es opcional), corregí nombres o códigos sin perder el historial, y desactivá los que ya no se usan. Un insumo con stock no se puede desactivar.</p>
+      <p><strong>Destinos</strong>: los lugares que aparecen al registrar un egreso. Podés agregar, renombrar o desactivar.</p>
+    </section>
+
+    <section id="usuarios">
+      <h2>Usuarios y permisos</h2>
+      <p>Con el permiso «Gestionar usuarios» podés crear usuarios, cambiar sus permisos y restablecer contraseñas. El rol es una plantilla; después podés ajustar cada permiso.</p>
+      <div class="tabla-envoltura" style="margin:.5rem 0 1rem">
+        <table class="tabla">
+          <thead><tr><th>Permiso</th><th>Qué permite</th>{% for clave, rol in roles.items %}<th class="cen">{{ rol.0 }}</th>{% endfor %}</tr></thead>
+          <tbody>
+          {% for clave, p in permisos.items %}
+            <tr><td><strong>{{ p.0 }}</strong></td><td class="chico">{{ p.1 }}</td>
+              {% for k, rol in roles.items %}<td class="cen">{% if clave in rol.1 %}<span title="Sí" style="color:var(--ok)">{% icono "check" %}</span>{% else %}<span class="tenue">—</span>{% endif %}</td>{% endfor %}</tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <p>Si alguien deja de trabajar, desactivá su usuario: no podrá entrar, pero todo lo que registró se conserva.</p>
+    </section>
+
+    <section id="dudas">
+      <h2>Problemas frecuentes</h2>
+      <p><strong>«No tenés permiso para…»</strong>: tu usuario no tiene ese permiso. Pedíselo a quien administra los usuarios.</p>
+      <p><strong>«Stock insuficiente»</strong>: estás sacando más de lo que hay (o más de lo que tiene el lote elegido). El mensaje indica cuánto hay disponible.</p>
+      <p><strong>«El producto está vencido: no se puede ingresar»</strong>: la fecha de vencimiento ya pasó. Revisá la fecha; si realmente está vencido y se devuelve, elegí «Devolución» en la consulta ANMAT.</p>
+      <p><strong>No encuentro un producto al ingresar</strong>: puede estar desactivado o no existir. Revisalo en Gestión → Insumos.</p>
+      <p><strong>Me equivoqué en un ingreso o egreso</strong>: los movimientos no se borran, para que el historial sea confiable. Corregilo con el movimiento inverso (por ejemplo, un egreso con observación «corrige ingreso del 12/03») o pedile a un administrador que lo corrija desde la administración avanzada.</p>
+    </section>
+  </div>
+</div>
+{% endblock %}

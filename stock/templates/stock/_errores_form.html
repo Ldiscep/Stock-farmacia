@@ -1,0 +1,7 @@
+{% if form.non_field_errors %}
+  <div class="errores-form" role="alert">
+    {% if form.non_field_errors|length == 1 %}{{ form.non_field_errors.0 }}{% else %}<ul>{% for e in form.non_field_errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+  </div>
+{% elif form.errors %}
+  <div class="errores-form" role="alert">Revisá los campos marcados en rojo.</div>
+{% endif %}

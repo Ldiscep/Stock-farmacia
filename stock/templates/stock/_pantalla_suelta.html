@@ -1,0 +1,24 @@
+{% load static %}<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block titulo %}{% endblock %} · Farmacia</title>
+  <link rel="stylesheet" href="{% static 'stock/css/app.css' %}">
+</head>
+<body>
+<div class="pantalla-suelta">
+  <div class="lado-marca">
+    <div>
+      <svg width="42" height="42" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#7FD1CB" stroke-width="1.6" stroke-linejoin="round"><path d="M10 2h4v3l1.5 2.5V20a2 2 0 0 1-2 2h-3a2 2 0 0 1-2-2V7.5L10 5z"/><path d="M8.5 12h7M8.5 16h7"/></g></svg>
+    </div>
+    <div>
+      <h1>Control de stock de farmacia</h1>
+      <p style="margin-top:1rem;max-width:40ch">Entradas, salidas, notas de pedido y vencimientos, con registro de quién hizo cada movimiento.</p>    </div>
+  </div>
+  <div class="lado-form">
+    {% block contenido %}{% endblock %}
+  </div>
+</div>
+</body>
+</html>

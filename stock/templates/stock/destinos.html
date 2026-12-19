@@ -1,0 +1,45 @@
+{% extends "stock/base.html" %}
+{% block titulo %}Destinos{% endblock %}
+{% block contenido %}
+<div class="encabezado"><div><h1>Destinos</h1><p>Los lugares adonde puede ir la mercadería en un egreso.</p></div></div>
+<div class="rejilla">
+  <section class="panel col-5" id="nuevo-destino">
+    <div class="panel-cab"><h2>Agregar destino</h2></div>
+    <form method="post" class="panel-cuerpo" novalidate>{% csrf_token %}
+      {% include "stock/_campo.html" with campo=form.nombre %}
+      <button class="btn btn-primario" type="submit">Agregar destino</button>
+    </form>
+  </section>
+  <section class="panel col-7" id="lista-destinos">
+    <table class="tabla">
+      <thead><tr><th>Destino</th><th>Estado</th><th></th></tr></thead>
+      <tbody>
+      {% for d in destinos %}
+        <tr>
+          <td>
+            <form method="post" action="{% url 'destino_editar' d.pk %}" style="display:flex;gap:.4rem">{% csrf_token %}
+              <input type="hidden" name="accion" value="renombrar">
+              <label class="sr-only" for="dest-{{ d.pk }}">Nombre</label>
+              <input type="text" id="dest-{{ d.pk }}" name="nombre" value="{{ d.nombre }}" style="max-width:240px">
+              <button class="btn btn-chico" type="submit">Renombrar</button>
+            </form>
+          </td>
+          <td>{% if d.activo %}<span class="estado estado-ok">Activo</span>{% else %}<span class="estado">Desactivado</span>{% endif %}</td>
+          <td class="der">
+            <form method="post" action="{% url 'destino_editar' d.pk %}">{% csrf_token %}
+              <input type="hidden" name="accion" value="activar">
+              <button class="btn btn-chico" type="submit">{% if d.activo %}Desactivar{% else %}Activar{% endif %}</button>
+            </form>
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </section>
+</div>
+{% endblock %}
+
+{% block tour %}
+<p data-titulo="Destinos">Las opciones que aparecen al registrar un egreso: Sala A, B, C, D, Depósito PA y los que agregues.</p>
+<p data-objetivo="#lista-destinos" data-titulo="Editar">Renombrá un destino escribiendo el nombre nuevo. Desactivarlo lo saca de la lista de egresos pero conserva las salidas que ya tuvo.</p>
+{% endblock %}

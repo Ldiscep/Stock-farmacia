@@ -1,0 +1,1 @@
+{% if estado == "completo" %}<span class="estado estado-ok">{{ texto }}</span>{% elif estado == "parcial" %}<span class="estado estado-alerta">{{ texto }}</span>{% elif estado == "cancelado" %}<span class="estado">{{ texto }}</span>{% else %}<span class="estado estado-info">{{ texto }}</span>{% endif %}

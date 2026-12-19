@@ -1,0 +1,17 @@
+{% extends "stock/base.html" %}
+{% block titulo %}Editar {{ insumo.nombre }}{% endblock %}
+{% block contenido %}
+<div class="miga"><a href="{% url 'insumos' %}">Insumos</a></div>
+<div class="encabezado"><div><h1>Editar insumo</h1><p>Los lotes, entradas y salidas quedan vinculados aunque cambies el nombre o el código.</p></div></div>
+<form method="post" class="panel form-ancho" novalidate>{% csrf_token %}
+  <div class="panel-cuerpo">
+    {% include "stock/_errores_form.html" %}
+    {% include "stock/_campo.html" with campo=form.nombre %}
+    {% include "stock/_campo.html" with campo=form.codigo %}
+    <div class="form-acciones">
+      <button class="btn btn-primario" type="submit">Guardar cambios</button>
+      <a class="btn btn-texto" href="{% url 'insumos' %}">Cancelar</a>
+    </div>
+  </div>
+</form>
+{% endblock %}

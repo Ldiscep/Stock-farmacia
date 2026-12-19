@@ -1,0 +1,62 @@
+{% extends "stock/base.html" %}
+{% load farmacia %}
+{% block titulo %}Entradas{% endblock %}
+{% block contenido %}
+<div class="encabezado">
+  <div><h1>Entradas</h1><p>Todo lo que llegó, con fecha, hora y quién lo recibió.</p></div>
+  <div class="acciones">
+    {% if puede.exportar %}<a class="btn" href="{% url 'exportar' %}">{% icono "descargar" %}Exportar a Excel</a>{% endif %}
+    {% if puede.ingresos_registrar %}<a class="btn btn-primario" href="{% url 'ingreso_nuevo' %}" id="btn-nuevo-ingreso">{% icono "mas" %}Registrar ingreso</a>{% endif %}
+  </div>
+</div>
+
+<section class="panel">
+  <form class="filtros" method="get" id="filtros-entradas">
+    <div class="campo campo-buscar"><label for="f-q">Buscar</label>
+      <input type="search" id="f-q" name="q" value="{{ request.GET.q }}" placeholder="Insumo, código, lote o marca"></div>
+    <div class="campo"><label for="f-desde">Desde</label><input type="date" id="f-desde" name="desde" value="{{ request.GET.desde }}"></div>
+    <div class="campo"><label for="f-hasta">Hasta</label><input type="date" id="f-hasta" name="hasta" value="{{ request.GET.hasta }}"></div>
+    <div class="campo"><label for="f-anmat">ANMAT</label>
+      <select id="f-anmat" name="anmat"><option value="">Todas</option>
+        {% for v, t in anmat_opciones %}<option value="{{ v }}" {% if request.GET.anmat == v %}selected{% endif %}>{{ t }}</option>{% endfor %}
+      </select></div>
+    <div class="campo"><label for="f-rotura">Rotura</label>
+      <select id="f-rotura" name="rotura"><option value="">Todas</option><option value="1" {% if request.GET.rotura == "1" %}selected{% endif %}>Con no conformes</option></select></div>
+    <button class="btn" type="submit">Filtrar</button>
+    {% if request.GET %}<a class="btn btn-texto" href="{% url 'ingresos' %}">Limpiar</a>{% endif %}
+  </form>
+  {% if pagina.object_list %}
+  <div class="tabla-envoltura">
+    <table class="tabla" id="tabla-entradas">
+      <thead><tr><th>Fecha y hora</th><th>Insumo</th><th>Lote y vencimiento</th><th class="der">Recibido</th><th class="der">No conf.</th><th class="der">Ingresó</th><th>ANMAT</th><th>Recibió</th></tr></thead>
+      <tbody>
+      {% for i in pagina %}
+        <tr>
+          <td style="white-space:nowrap">{{ i.fecha_hora|date:"d/m/Y" }}<span class="sub num">{{ i.fecha_hora|date:"H:i" }}</span></td>
+          <td><a class="fila-titulo" href="{% url 'insumo' i.insumo_id %}">{{ i.insumo }}</a>
+            <span class="sub">{{ i.marca|default:"—" }}{% if i.pedido_item %} · <a href="{% url 'pedido' i.pedido_item.pedido_id %}">Pedido N° {{ i.pedido_item.pedido_id }}</a>{% endif %}</span>
+            {% if i.observaciones %}<span class="sub">{{ i.observaciones }}</span>{% endif %}</td>
+          <td>{% impresion_lote i.numero_lote i.fecha_vencimiento %}</td>
+          <td class="cantidad">{{ i.cantidad_recibida }}</td>
+          <td class="cantidad">{% if i.cantidad_no_conforme %}<span style="color:var(--peligro)">{{ i.cantidad_no_conforme }}</span>{% else %}<span class="tenue">0</span>{% endif %}</td>
+          <td class="cantidad">{{ i.cantidad_ingresada }}</td>
+          <td>{% if i.importado %}<span class="estado">Sin dato</span>{% elif i.consulta_anmat == "devolucion" %}<span class="estado estado-peligro">Devolución</span>{% else %}<span class="estado estado-ok">OK</span>{% endif %}</td>
+          <td>{{ i.usuario|nombre_usuario }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% include "stock/_paginacion.html" %}
+  {% else %}
+    <div class="panel-vacio"><strong>No hay entradas{% if request.GET %} con estos filtros{% endif %}</strong>{% if puede.ingresos_registrar %}Registrá un ingreso o recibí una nota de pedido.{% endif %}</div>
+  {% endif %}
+</section>
+{% endblock %}
+
+{% block tour %}
+<p data-titulo="Entradas">El registro de toda la mercadería que llegó, la más reciente primero. Nada se borra: es el historial para auditoría.</p>
+<p data-objetivo="#filtros-entradas" data-titulo="Filtrar">Buscá por insumo, lote o marca; limitá por fechas; mostrá solo las devoluciones ANMAT o las entradas con mercadería rota.</p>
+<p data-objetivo="#tabla-entradas thead" data-titulo="Columnas">«Recibido» es lo que llegó; «No conf.» lo que llegó roto; «Ingresó» lo que efectivamente sumó al stock. Si la consulta ANMAT dio devolución, no ingresa nada.</p>
+<p data-objetivo="#btn-nuevo-ingreso" data-titulo="Registrar ingreso">Para mercadería que llegó sin nota de pedido. Si llegó por una nota de pedido, recibila desde <strong>Notas de pedido</strong> así queda tildada.</p>
+{% endblock %}

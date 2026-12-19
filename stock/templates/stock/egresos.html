@@ -1,0 +1,56 @@
+{% extends "stock/base.html" %}
+{% load farmacia %}
+{% block titulo %}Salidas{% endblock %}
+{% block contenido %}
+<div class="encabezado">
+  <div><h1>Salidas</h1><p>Todo lo que salió del stock, adónde fue y quién lo registró.</p></div>
+  <div class="acciones">
+    {% if puede.exportar %}<a class="btn" href="{% url 'exportar' %}">{% icono "descargar" %}Exportar a Excel</a>{% endif %}
+    {% if puede.egresos_registrar %}<a class="btn btn-salida" href="{% url 'egreso_nuevo' %}" id="btn-nuevo-egreso">{% icono "mas" %}Registrar egreso</a>{% endif %}
+  </div>
+</div>
+
+<section class="panel">
+  <form class="filtros" method="get" id="filtros-salidas">
+    <div class="campo campo-buscar"><label for="f-q">Buscar</label>
+      <input type="search" id="f-q" name="q" value="{{ request.GET.q }}" placeholder="Insumo, código u observación"></div>
+    <div class="campo"><label for="f-destino">Destino</label>
+      <select id="f-destino" name="destino"><option value="">Todos</option>
+        {% for d in destinos %}<option value="{{ d.pk }}" {% if request.GET.destino == d.pk|stringformat:"s" %}selected{% endif %}>{{ d }}</option>{% endfor %}
+      </select></div>
+    <div class="campo"><label for="f-desde">Desde</label><input type="date" id="f-desde" name="desde" value="{{ request.GET.desde }}"></div>
+    <div class="campo"><label for="f-hasta">Hasta</label><input type="date" id="f-hasta" name="hasta" value="{{ request.GET.hasta }}"></div>
+    <button class="btn" type="submit">Filtrar</button>
+    {% if request.GET %}<a class="btn btn-texto" href="{% url 'egresos' %}">Limpiar</a>{% endif %}
+  </form>
+  {% if pagina.object_list %}
+  <div class="tabla-envoltura">
+    <table class="tabla" id="tabla-salidas">
+      <thead><tr><th>Fecha y hora</th><th>Insumo</th><th>Destino</th><th>De qué lotes</th><th class="der">Cantidad</th><th>Registró</th></tr></thead>
+      <tbody>
+      {% for e in pagina %}
+        <tr>
+          <td style="white-space:nowrap">{{ e.fecha_hora|date:"d/m/Y" }}<span class="sub num">{{ e.fecha_hora|date:"H:i" }}</span></td>
+          <td><a class="fila-titulo" href="{% url 'insumo' e.insumo_id %}">{{ e.insumo }}</a>{% if e.observaciones %}<span class="sub">{{ e.observaciones }}</span>{% endif %}</td>
+          <td><strong>{{ e.destino|default:"Sin especificar" }}</strong></td>
+          <td>{% for d in e.detalles.all %}<div class="chico">{% impresion_lote d.lote.numero d.lote.fecha_vencimiento %} <span class="num">× {{ d.cantidad }}</span></div>{% empty %}<span class="tenue">—</span>{% endfor %}</td>
+          <td class="cantidad">{{ e.cantidad }}</td>
+          <td>{{ e.usuario|nombre_usuario }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% include "stock/_paginacion.html" %}
+  {% else %}
+    <div class="panel-vacio"><strong>No hay salidas{% if request.GET %} con estos filtros{% endif %}</strong>{% if puede.egresos_registrar %}Cuando registres un egreso va a aparecer acá.{% endif %}</div>
+  {% endif %}
+</section>
+{% endblock %}
+
+{% block tour %}
+<p data-titulo="Salidas">El registro de todo lo que salió del stock, el más reciente primero.</p>
+<p data-objetivo="#filtros-salidas" data-titulo="Filtrar">Por ejemplo, elegí «Sala B» y un rango de fechas para ver todo lo que se mandó a esa sala en el mes.</p>
+<p data-objetivo="#tabla-salidas thead" data-titulo="De qué lotes salió">Cada salida indica exactamente de qué lotes se descontó, para poder rastrear un lote si hace falta.</p>
+<p data-objetivo="#btn-nuevo-egreso" data-titulo="Registrar egreso">Para sacar mercadería: elegís producto, cantidad y destino.</p>
+{% endblock %}

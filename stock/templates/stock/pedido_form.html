@@ -1,0 +1,55 @@
+{% extends "stock/base.html" %}
+{% load farmacia %}
+{% block titulo %}{% if pedido %}Editar nota N° {{ pedido.pk }}{% else %}Nueva nota de pedido{% endif %}{% endblock %}
+{% block contenido %}
+<div class="miga"><a href="{% url 'pedidos' %}">Notas de pedido</a>{% if pedido %} / <a href="{% url 'pedido' pedido.pk %}">N° {{ pedido.pk }}</a>{% endif %}</div>
+<div class="encabezado">
+  <div><h1>{% if pedido %}Editar nota de pedido N° {{ pedido.pk }}{% else %}Nueva nota de pedido{% endif %}</h1>
+    <p>Cargá lo que compraste. Depósito lo va a ver en «Por recibir» y lo tilda cuando llega.</p></div>
+</div>
+
+<form method="post" class="panel form-ancho" novalidate>{% csrf_token %}
+  <div class="panel-cuerpo">
+    {% include "stock/_errores_form.html" %}
+    {% if formset.non_form_errors %}<div class="errores-form">{{ formset.non_form_errors.0 }}</div>{% endif %}
+    <div class="fila-campos" id="t-proveedor">
+      {% include "stock/_campo.html" with campo=form.proveedor %}
+      {% include "stock/_campo.html" with campo=form.numero_comprobante %}
+    </div>
+    <datalist id="proveedores-conocidos">{% for p in proveedores %}<option value="{{ p }}">{% endfor %}</datalist>
+
+    <div class="etiqueta requerido" style="margin-top:.5rem">Productos</div>
+    {{ formset.management_form }}
+    <div class="items-pedido" id="items-pedido">
+      {% for f in formset %}
+        <div class="item-fila">
+          <div class="campo{% if f.insumo.errors %} con-error{% endif %}"><label class="sr-only" for="{{ f.insumo.id_for_label }}">Producto</label>{{ f.insumo }}{% for e in f.insumo.errors %}<div class="error">{{ e }}</div>{% endfor %}</div>
+          <div class="campo{% if f.cantidad.errors %} con-error{% endif %}"><label class="sr-only" for="{{ f.cantidad.id_for_label }}">Cantidad</label>{{ f.cantidad }}{% for e in f.cantidad.errors %}<div class="error">{{ e }}</div>{% endfor %}</div>
+          <button class="btn btn-chico" type="button" data-quitar aria-label="Quitar producto" title="Quitar">{% icono "cerrar" %}</button>
+        </div>
+      {% endfor %}
+    </div>
+    <template id="molde-item">
+      <div class="item-fila">
+        <div class="campo"><label class="sr-only" for="id_items-__prefix__-insumo">Producto</label>{{ formset.empty_form.insumo }}</div>
+        <div class="campo"><label class="sr-only" for="id_items-__prefix__-cantidad">Cantidad</label>{{ formset.empty_form.cantidad }}</div>
+        <button class="btn btn-chico" type="button" data-quitar aria-label="Quitar producto" title="Quitar">{% icono "cerrar" %}</button>
+      </div>
+    </template>
+    <p style="margin-top:.75rem"><button class="btn btn-chico" type="button" id="agregar-item">{% icono "mas" %}Agregar producto</button></p>
+
+    {% include "stock/_campo.html" with campo=form.observaciones %}
+    <div class="form-acciones">
+      <button class="btn btn-primario" type="submit">Guardar nota de pedido</button>
+      <a class="btn btn-texto" href="{% if pedido %}{% url 'pedido' pedido.pk %}{% else %}{% url 'pedidos' %}{% endif %}">Cancelar</a>
+    </div>
+  </div>
+</form>
+{% endblock %}
+
+{% block tour %}
+<p data-titulo="Cargar una nota de pedido">Registrá cada compra para que depósito sepa qué tiene que llegar.</p>
+<p data-objetivo="#t-proveedor" data-titulo="Proveedor y comprobante">El proveedor es obligatorio; el número de comprobante u orden de compra ayuda a encontrarla después.</p>
+<p data-objetivo="#items-pedido" data-titulo="Productos">Buscá cada producto y poné la cantidad pedida. Si repetís un producto, las cantidades se suman.</p>
+<p data-objetivo="#agregar-item" data-titulo="Agregar más productos">Sumá una fila por cada producto de la compra.</p>
+{% endblock %}

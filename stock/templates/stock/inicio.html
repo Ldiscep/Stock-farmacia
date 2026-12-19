@@ -1,0 +1,129 @@
+{% extends "stock/base.html" %}
+{% load farmacia l10n %}
+{% block titulo %}Inicio{% endblock %}
+{% block contenido %}
+<div class="saludo">
+  <h1>Hola, {{ user.first_name|default:user.username }}</h1>
+  <p>{{ hoy|date:"l j \d\e F \d\e Y"|capfirst }}</p>
+</div>
+
+<div class="rejilla">
+  <section class="panel col-5" id="para-hoy" aria-labelledby="t-hoy">
+    <div class="panel-cab"><h2 id="t-hoy">Para hoy</h2></div>
+    <ul class="para-hoy">
+      <li><a href="{% url 'pedidos' %}">
+        <span class="cifra {% if not kpi_pedidos %}cero{% endif %}">{{ kpi_pedidos }}</span>
+        <span><strong>Notas de pedido sin completar</strong><span class="tenue">Mercadería pedida que falta recibir</span></span>
+        <span class="ir">Ver</span></a></li>
+      <li><a href="{% url 'stock' %}?estado=vence_pronto">
+        <span class="cifra {% if kpi_vencen %}alerta{% else %}cero{% endif %}">{{ kpi_vencen }}</span>
+        <span><strong>Lotes que vencen en {{ DIAS_AVISO }} días</strong><span class="tenue">Usalos primero o gestioná el cambio</span></span>
+        <span class="ir">Ver</span></a></li>
+      <li><a href="{% url 'vencidos' %}?estado=pendientes">
+        <span class="cifra {% if kpi_vencidos %}peligro{% else %}cero{% endif %}">{{ kpi_vencidos }}</span>
+        <span><strong>Lotes vencidos este mes</strong><span class="tenue">Ya se retiraron del stock</span></span>
+        <span class="ir">Ver</span></a></li>
+      <li><a href="{% url 'stock' %}?estado=sin_stock">
+        <span class="cifra {% if not kpi_sin_stock %}cero{% endif %}">{{ kpi_sin_stock }}</span>
+        <span><strong>Insumos sin stock</strong><span class="tenue">De {{ kpi_con_stock|add:kpi_sin_stock }} insumos activos</span></span>
+        <span class="ir">Ver</span></a></li>
+    </ul>
+  </section>
+
+  <section class="panel col-7" id="regla-vencimientos" aria-labelledby="t-regla">
+    <div class="panel-cab">
+      <div><h2 id="t-regla">Vencimientos de los próximos {{ dias_regla }} días</h2>
+        <p>Cada barra es un lote, ubicada en su fecha. Más alta, más unidades.</p></div>
+    </div>
+    {% if regla %}
+    <div class="regla">
+      <div class="regla-pista">
+        <div class="regla-zona alerta" style="left:0;width:{{ zona_alerta|unlocalize }}%" title="Vence en {{ DIAS_ALERTA }} días o menos"></div>
+        {% for m in marcas %}<span class="regla-marca {% if m.semana %}semana{% else %}dia{% endif %}" style="left:{{ m.pos|unlocalize }}%"></span>{% endfor %}
+        {% for r in regla %}
+          <a class="regla-lote {% if r.alerta %}alerta{% endif %}" href="{% url 'insumo' r.lote.insumo_id %}"
+             style="left:{{ r.pos|unlocalize }}%;height:{{ r.alto }}px"
+             data-detalle="{{ r.lote.insumo }} — lote {{ r.lote.numero }} — {{ r.lote.cantidad }} u. — {{ r.lote.fecha_vencimiento|dias_para }}"
+             aria-label="{{ r.lote.insumo }}, lote {{ r.lote.numero }}, {{ r.lote.cantidad }} unidades, {{ r.lote.fecha_vencimiento|dias_para }}"></a>
+        {% endfor %}
+      </div>
+      <div class="regla-etiquetas">
+        {% for m in marcas %}{% if m.semana %}<span style="left:{{ m.pos|unlocalize }}%">{% if forloop.first %}Hoy{% else %}{{ m.fecha|date:"j/n" }}{% endif %}</span>{% endif %}{% endfor %}
+      </div>
+    </div>
+    <div class="tabla-envoltura">
+      <table class="tabla">
+        <thead><tr><th>Insumo</th><th>Lote y vencimiento</th><th class="der">Cantidad</th></tr></thead>
+        <tbody>
+        {% for l in proximos %}
+          <tr data-vto="{{ l.fecha_vencimiento|estado_vto }}">
+            <td><a class="fila-titulo" href="{% url 'insumo' l.insumo_id %}">{{ l.insumo }}</a><span class="sub">{{ l.fecha_vencimiento|dias_para }}</span></td>
+            <td>{% impresion_lote l.numero l.fecha_vencimiento %}<span class="marca-producto">{{ l.marca }}</span></td>
+            <td class="cantidad">{{ l.cantidad }}</td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+      <div class="panel-vacio"><strong>Nada vence en los próximos {{ dias_regla }} días</strong>Cuando un lote esté por vencer va a aparecer acá.</div>
+    {% endif %}
+  </section>
+</div>
+
+<div class="rejilla" style="margin-top:1.25rem">
+  <section class="panel col-7" id="actividad" aria-labelledby="t-act">
+    <div class="panel-cab"><h2 id="t-act">Últimos movimientos</h2>
+      <span style="display:flex;gap:.25rem"><a class="btn btn-texto btn-chico" href="{% url 'ingresos' %}">Entradas</a><a class="btn btn-texto btn-chico" href="{% url 'egresos' %}">Salidas</a></span></div>
+    {% if actividad %}
+    <ul class="actividad">
+      {% for a in actividad %}
+        <li>
+          {% if a.tipo == "ingreso" %}
+            <span class="signo mas" aria-label="Entrada">+</span>
+            <span><strong>{{ a.obj.cantidad_ingresada }} u. {{ a.obj.insumo }}</strong>
+              <span class="sub tenue chico">{% if a.obj.consulta_anmat == "devolucion" %}Devolución ANMAT · {% endif %}lote {{ a.obj.numero_lote }} · {{ a.obj.usuario|nombre_usuario }}</span></span>
+          {% else %}
+            <span class="signo menos" aria-label="Salida">−</span>
+            <span><strong>{{ a.obj.cantidad }} u. {{ a.obj.insumo }}</strong>
+              <span class="sub tenue chico">a {{ a.obj.destino|default:"sin destino" }} · {{ a.obj.usuario|nombre_usuario }}</span></span>
+          {% endif %}
+          <time datetime="{{ a.fecha_hora|date:'c' }}">{{ a.fecha_hora|date:"d/m H:i" }}</time>
+        </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+      <div class="panel-vacio"><strong>Todavía no hay movimientos</strong>Registrá el primer ingreso con el botón «Ingreso» de arriba.</div>
+    {% endif %}
+  </section>
+
+  <section class="panel col-5" id="pedidos-abiertos" aria-labelledby="t-ped">
+    <div class="panel-cab"><h2 id="t-ped">Pedidos por recibir</h2>{% if puede.pedidos_gestionar %}<a class="btn btn-chico" href="{% url 'pedido_nuevo' %}">{% icono "mas" %}Nueva nota</a>{% endif %}</div>
+    {% if pedidos %}
+    <table class="tabla">
+      <tbody>
+      {% for p in pedidos %}
+        <tr><td><a class="fila-titulo" href="{% url 'pedido' p.pk %}">N° {{ p.pk }} · {{ p.proveedor }}</a>
+          <span class="sub">{{ p.fecha|date:"d/m/Y" }} · {{ p.creado_por|nombre_usuario }}</span></td>
+          <td class="der">{% if p.estado == "parcial" %}<span class="estado estado-alerta">Parcial</span>{% else %}<span class="estado estado-info">Pendiente</span>{% endif %}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+      <div class="panel-vacio"><strong>No hay pedidos pendientes</strong>Las notas de pedido nuevas aparecen acá hasta que se reciben completas.</div>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}
+
+{% block tour %}
+<p data-titulo="Bienvenida">Este recorrido te muestra para qué sirve cada parte del sistema. Podés salir cuando quieras con <strong>Esc</strong> y volver a verlo con el botón <strong>?</strong>.</p>
+<p data-objetivo=".nav" data-titulo="Menú principal"><strong>Stock</strong>: cuánto hay de cada insumo y en qué lotes. <strong>Entradas</strong> y <strong>Salidas</strong>: el registro de todo lo que entró y salió, con día, hora y usuario. <strong>Notas de pedido</strong>: lo que se compró y falta recibir. <strong>Vencidos</strong>: lotes que se retiraron del stock.</p>
+<p data-objetivo="#buscador-global" data-titulo="Buscador">Escribí el nombre o el código de un insumo y presioná Enter para ir directo a su ficha.</p>
+<p data-objetivo="#rapido-ingreso" data-titulo="Registrar un ingreso">Para cargar mercadería que llegó <em>sin</em> nota de pedido. Pide marca, lote, vencimiento, la consulta a ANMAT y las unidades rotas.</p>
+<p data-objetivo="#rapido-egreso" data-titulo="Registrar un egreso">Para sacar mercadería del stock. Elegís el producto, la cantidad y adónde va (Sala A, B, C, D o Depósito PA).</p>
+<p data-objetivo="#para-hoy" data-titulo="Para hoy">Lo que requiere atención: pedidos por recibir, lotes por vencer, vencidos del mes e insumos sin stock. Cada línea te lleva al listado.</p>
+<p data-objetivo="#regla-vencimientos" data-titulo="Vencimientos próximos">Cada barra es un lote en su fecha de vencimiento; la zona rayada son los próximos {{ DIAS_ALERTA }} días. Pasá el mouse sobre una barra para ver el detalle.</p>
+<p data-objetivo="#actividad" data-titulo="Últimos movimientos">Las entradas (+) y salidas (−) más recientes, con quién las registró.</p>
+<p data-objetivo="[data-tour-iniciar]" data-titulo="Tutorial en cada pantalla">Cada pantalla tiene su propio recorrido. Si tenés dudas en Entradas, Salidas o Pedidos, tocá este botón ahí.</p>
+{% endblock %}

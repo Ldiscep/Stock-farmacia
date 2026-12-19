@@ -1,0 +1,26 @@
+{% extends "stock/base.html" %}
+{% load farmacia %}
+{% block titulo %}Mi contraseña{% endblock %}
+{% block contenido %}
+<div class="encabezado"><div><h1>Mi contraseña</h1><p>{{ user|nombre_usuario }} ({{ user.username }})</p></div></div>
+<div class="rejilla">
+  <form method="post" class="panel col-6" novalidate>{% csrf_token %}
+    <div class="panel-cab"><h2>Cambiar contraseña</h2></div>
+    <div class="panel-cuerpo">
+      {% include "stock/_errores_form.html" %}
+      {% include "stock/_campo.html" with campo=form.old_password %}
+      {% include "stock/_campo.html" with campo=form.new_password1 %}
+      {% include "stock/_campo.html" with campo=form.new_password2 %}
+      <button class="btn btn-primario" type="submit">Cambiar contraseña</button>
+    </div>
+  </form>
+  <section class="panel col-6">
+    <div class="panel-cab"><h2>Qué podés hacer</h2></div>
+    <div class="panel-cuerpo">
+      <p>Consultar stock, entradas, salidas, notas de pedido y vencidos.</p>
+      {% if permisos_usuario %}<ul style="margin:0;padding-left:1.2rem">{% for p in permisos_usuario %}<li>{{ p }}</li>{% endfor %}</ul>
+      {% else %}<p class="tenue">No tenés permisos para registrar movimientos. Si los necesitás, pedíselos a quien administra los usuarios.</p>{% endif %}
+    </div>
+  </section>
+</div>
+{% endblock %}

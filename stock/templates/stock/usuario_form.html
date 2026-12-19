@@ -1,0 +1,45 @@
+{% extends "stock/base.html" %}
+{% block titulo %}{% if usuario_editado %}Editar usuario{% else %}Nuevo usuario{% endif %}{% endblock %}
+{% block contenido %}
+<div class="miga"><a href="{% url 'usuarios' %}">Usuarios</a></div>
+<div class="encabezado"><div><h1>{% if usuario_editado %}Editar {{ usuario_editado.username }}{% else %}Nuevo usuario{% endif %}</h1></div></div>
+
+<form method="post" class="panel form-ancho" novalidate autocomplete="off">{% csrf_token %}
+  <div class="panel-cuerpo">
+    {% include "stock/_errores_form.html" %}
+    <div class="fila-campos">
+      {% include "stock/_campo.html" with campo=form.first_name %}
+      {% include "stock/_campo.html" with campo=form.last_name %}
+    </div>
+    {% include "stock/_campo.html" with campo=form.username %}
+    <div class="fila-campos">
+      {% include "stock/_campo.html" with campo=form.password1 %}
+      {% include "stock/_campo.html" with campo=form.password2 %}
+    </div>
+
+    <div id="t-permisos">
+      {% include "stock/_campo.html" with campo=form.rol %}
+      <div class="campo{% if form.permisos.errors %} con-error{% endif %}">
+        <div class="etiqueta">Permisos</div>
+        <div class="checks"><div>
+          {% for c in form.permisos %}
+            <label for="{{ c.id_for_label }}">{{ c.tag }}<span>{{ c.choice_label }}<span class="desc">{% for k, d in descripciones.items %}{% if k == c.data.value %}{{ d }}{% endif %}{% endfor %}</span></span></label>
+          {% endfor %}
+        </div></div>
+        {% for e in form.permisos.errors %}<div class="error">{{ e }}</div>{% endfor %}
+      </div>
+    </div>
+    {% include "stock/_campo.html" with campo=form.is_active %}
+    {{ roles_js|json_script:"roles-permisos" }}
+    <div class="form-acciones">
+      <button class="btn btn-primario" type="submit">Guardar usuario</button>
+      <a class="btn btn-texto" href="{% url 'usuarios' %}">Cancelar</a>
+    </div>
+  </div>
+</form>
+{% endblock %}
+
+{% block tour %}
+<p data-titulo="Datos del usuario">Nombre y usuario para iniciar sesión. Al crear, poné una contraseña inicial.</p>
+<p data-objetivo="#t-permisos" data-titulo="Rol y permisos">Al elegir un rol se tildan sus permisos. Después podés tildar o destildar permisos sueltos: el rol pasa a «Personalizado».</p>
+{% endblock %}

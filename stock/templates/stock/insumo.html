@@ -1,0 +1,77 @@
+{% extends "stock/base.html" %}
+{% load farmacia %}
+{% block titulo %}{{ insumo.nombre }}{% endblock %}
+{% block contenido %}
+<div class="miga"><a href="{% url 'stock' %}">Stock</a></div>
+<div class="encabezado">
+  <div><h1>{{ insumo.nombre }}</h1><p>Código {{ insumo.codigo }}{% if not insumo.activo %} · <span class="estado">Desactivado</span>{% endif %}</p></div>
+  <div class="acciones">
+    {% if puede.ingresos_registrar and insumo.activo %}<a class="btn btn-primario" href="{% url 'ingreso_nuevo' %}?insumo={{ insumo.pk }}">{% icono "entrada" %}Ingreso</a>{% endif %}
+    {% if puede.egresos_registrar and insumo.stock %}<a class="btn btn-salida" href="{% url 'egreso_nuevo' %}?insumo={{ insumo.pk }}">{% icono "salida" %}Egreso</a>{% endif %}
+    {% if puede.insumos_gestionar %}<a class="btn" href="{% url 'insumo_editar' insumo.pk %}">Editar</a>{% endif %}
+  </div>
+</div>
+
+<div class="rejilla">
+  <section class="panel col-4" id="ficha-stock">
+    <div class="panel-cuerpo">
+      <div class="tenue chico">Stock disponible</div>
+      <div class="cifra-grande">{{ insumo.stock }}</div>
+      <div class="tenue">unidades en {{ lotes|length }} lote{{ lotes|length|pluralize }}</div>
+    </div>
+  </section>
+  <section class="panel col-8" id="ficha-lotes">
+    <div class="panel-cab"><h2>Lotes disponibles</h2></div>
+    {% if lotes %}
+    <table class="tabla">
+      <thead><tr><th>Lote y vencimiento</th><th>Marca</th><th>Estado</th><th class="der">Cantidad</th></tr></thead>
+      <tbody>
+      {% for l in lotes %}
+        <tr data-vto="{{ l.fecha_vencimiento|estado_vto }}">
+          <td>{% impresion_lote l.numero l.fecha_vencimiento %}</td>
+          <td>{{ l.marca }}</td>
+          <td><span class="chico">{{ l.fecha_vencimiento|dias_para|default:"sin vencimiento" }}</span>{% if l.recuperado %} <span class="estado estado-alerta">Recuperado</span>{% endif %}</td>
+          <td class="cantidad">{{ l.cantidad }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% else %}<div class="panel-vacio"><strong>Sin stock</strong>No hay lotes disponibles de este insumo.</div>{% endif %}
+  </section>
+</div>
+
+<div class="rejilla" style="margin-top:1.25rem">
+  <section class="panel col-6">
+    <div class="panel-cab"><h2>Últimas entradas</h2><a class="btn btn-texto btn-chico" href="{% url 'ingresos' %}?q={{ insumo.codigo|urlencode }}">Ver todas</a></div>
+    {% if ingresos %}
+    <table class="tabla">
+      <thead><tr><th>Fecha y hora</th><th>Lote</th><th class="der">Entró</th></tr></thead>
+      <tbody>{% for i in ingresos %}
+        <tr><td>{{ i.fecha_hora|date:"d/m/Y H:i" }}<span class="sub">{{ i.usuario|nombre_usuario }}</span></td>
+          <td>{{ i.numero_lote }}<span class="sub">{{ i.marca }}{% if i.consulta_anmat == "devolucion" %} · Devolución{% endif %}</span></td>
+          <td class="cantidad">{{ i.cantidad_ingresada }}</td></tr>
+      {% endfor %}</tbody>
+    </table>
+    {% else %}<div class="panel-vacio">Sin entradas registradas.</div>{% endif %}
+  </section>
+  <section class="panel col-6">
+    <div class="panel-cab"><h2>Últimas salidas</h2><a class="btn btn-texto btn-chico" href="{% url 'egresos' %}?q={{ insumo.codigo|urlencode }}">Ver todas</a></div>
+    {% if egresos %}
+    <table class="tabla">
+      <thead><tr><th>Fecha y hora</th><th>Destino</th><th class="der">Salió</th></tr></thead>
+      <tbody>{% for e in egresos %}
+        <tr><td>{{ e.fecha_hora|date:"d/m/Y H:i" }}<span class="sub">{{ e.usuario|nombre_usuario }}</span></td>
+          <td>{{ e.destino|default:"Sin especificar" }}<span class="sub">{% for d in e.detalles.all %}{{ d.lote.numero }}{% if not forloop.last %}, {% endif %}{% endfor %}</span></td>
+          <td class="cantidad">{{ e.cantidad }}</td></tr>
+      {% endfor %}</tbody>
+    </table>
+    {% else %}<div class="panel-vacio">Sin salidas registradas.</div>{% endif %}
+  </section>
+</div>
+{% endblock %}
+
+{% block tour %}
+<p data-titulo="Ficha del insumo">Todo sobre un insumo en una pantalla: cuánto hay, en qué lotes y sus últimos movimientos.</p>
+<p data-objetivo="#ficha-stock" data-titulo="Stock disponible">La suma de todos sus lotes vigentes.</p>
+<p data-objetivo="#ficha-lotes" data-titulo="Lotes">Cada lote con su marca y vencimiento. En un egreso automático se usa primero el que vence antes.</p>
+{% endblock %}

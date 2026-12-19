@@ -1,0 +1,11 @@
+{# Uso: {% include "stock/_campo.html" with campo=form.marca %}  (opcional: clase="opciones", id_tour="x") #}
+<div class="campo{% if campo.errors %} con-error{% endif %}"{% if id_tour %} id="{{ id_tour }}"{% endif %}>
+  {% if campo.field.widget.input_type == "checkbox" %}
+    <label class="checks" style="display:flex;gap:.5rem;align-items:center">{{ campo }} {{ campo.label }}</label>
+  {% else %}
+    <label {% if campo.field.widget.input_type != "radio" and not clase %}for="{{ campo.id_for_label }}"{% endif %} class="{% if campo.field.required %}requerido{% endif %}">{{ campo.label }}</label>
+    {% if clase %}<div class="{{ clase }}">{{ campo }}</div>{% else %}{{ campo }}{% endif %}
+  {% endif %}
+  {% if campo.help_text %}<div class="ayuda">{{ campo.help_text }}</div>{% endif %}
+  {% for e in campo.errors %}<div class="error">{{ e }}</div>{% endfor %}
+</div>

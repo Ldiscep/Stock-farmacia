@@ -1,0 +1,96 @@
+{% extends "stock/base.html" %}
+{% load farmacia %}
+{% block titulo %}Nota de pedido N° {{ pedido.pk }}{% endblock %}
+{% block contenido %}
+<div class="miga no-imprimir"><a href="{% url 'pedidos' %}">Notas de pedido</a></div>
+<div class="encabezado">
+  <div>
+    <h1>Nota de pedido N° {{ pedido.pk }}</h1>
+    <p>{{ pedido.proveedor }} · {% include "stock/_estado_pedido.html" with estado=pedido.estado texto=pedido.get_estado_display %}</p>
+  </div>
+  <div class="acciones no-imprimir">
+    <button class="btn" type="button" onclick="window.print()">{% icono "imprimir" %}Imprimir</button>
+    {% if puede.pedidos_gestionar and pedido.editable %}<a class="btn" href="{% url 'pedido_editar' pedido.pk %}">Editar</a>{% endif %}
+    {% if puede.pedidos_gestionar and pedido.estado != "completo" and pedido.estado != "cancelado" %}
+      <form method="post" action="{% url 'pedido_cancelar' pedido.pk %}" data-confirmar="¿Cancelar la nota de pedido N° {{ pedido.pk }}? Lo ya recibido queda en el stock.">{% csrf_token %}
+        <button class="btn btn-peligro" type="submit">Cancelar nota</button></form>
+    {% endif %}
+  </div>
+</div>
+
+<section class="panel" id="datos-pedido">
+  <div class="panel-cuerpo">
+    <dl class="datos">
+      <div><dt>Fecha</dt><dd>{{ pedido.fecha|date:"d/m/Y H:i" }}</dd></div>
+      <div><dt>Cargada por</dt><dd>{{ pedido.creado_por|nombre_usuario }}</dd></div>
+      <div><dt>Comprobante / orden</dt><dd>{{ pedido.numero_comprobante|default:"—" }}</dd></div>
+      <div><dt>Recepción</dt><dd class="num">{{ listos }} de {{ items|length }} productos</dd></div>
+      {% if pedido.estado == "cancelado" %}<div><dt>Cancelada</dt><dd>{{ pedido.cancelado_en|date:"d/m/Y H:i" }} por {{ pedido.cancelado_por|nombre_usuario }}</dd></div>{% endif %}
+    </dl>
+    {% if pedido.observaciones %}<p style="margin:1rem 0 0" class="tenue">{{ pedido.observaciones|linebreaksbr }}</p>{% endif %}
+  </div>
+</section>
+
+<section class="panel" id="items-a-recibir">
+  <div class="panel-cab"><div><h2>Productos</h2><p>Tildá cada producto a medida que llega. Si llega en partes, recibilo varias veces.</p></div></div>
+  <div class="tabla-envoltura">
+  <table class="tabla">
+    <thead><tr><th>Producto</th><th class="der">Pedido</th><th class="der">Recibido</th><th class="der">Falta</th><th class="no-imprimir"></th></tr></thead>
+    <tbody>
+    {% for item in items %}
+      <tr>
+        <td><div class="item-pedido">
+          {% if item.completo %}<span class="tilde hecho" title="Completo">{% icono "check" %}</span>
+          {% elif item.cantidad_recibida %}<span class="tilde parcial" style="--p:{{ item.cantidad_recibida|porcentaje:item.cantidad_pedida }}%" title="Recibido en parte"></span>
+          {% else %}<span class="tilde" title="Pendiente"></span>{% endif %}
+          <span><a class="fila-titulo" href="{% url 'insumo' item.insumo_id %}">{{ item.insumo }}</a>
+            {% if item.cerrado_manual %}<span class="sub">Dado por completo por {{ item.cerrado_por|nombre_usuario }} (llegó menos)</span>{% endif %}</span>
+        </div></td>
+        <td class="cantidad">{{ item.cantidad_pedida }}</td>
+        <td class="cantidad">{{ item.cantidad_recibida }}</td>
+        <td class="cantidad">{% if item.completo %}<span class="tenue">0</span>{% else %}{{ item.pendiente }}{% endif %}</td>
+        <td class="der no-imprimir" style="white-space:nowrap">
+          {% if puede.pedidos_recibir and not item.completo and pedido.estado != "cancelado" %}
+            <div style="display:inline-flex;gap:.4rem;align-items:center">
+            <a class="btn btn-primario btn-chico" href="{% url 'ingreso_nuevo' %}?item={{ item.pk }}">{% icono "check" %}Recibir</a>
+            {% if item.cantidad_recibida %}
+              <form method="post" action="{% url 'pedido_item_cerrar' item.pk %}" style="display:inline" data-confirmar="¿Dar {{ item.insumo }} por completo? Faltan {{ item.pendiente }} u. que no se van a recibir.">{% csrf_token %}
+                <button class="btn btn-chico" type="submit" title="El proveedor no va a mandar lo que falta">Dar por completo</button></form>
+            {% endif %}
+            </div>
+          {% endif %}
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section class="panel no-imprimir">
+  <div class="panel-cab"><h2>Recepciones</h2></div>
+  {% if recepciones %}
+  <div class="tabla-envoltura">
+  <table class="tabla">
+    <thead><tr><th>Fecha y hora</th><th>Producto</th><th>Lote y vencimiento</th><th class="der">Recibido</th><th class="der">No conf.</th><th>ANMAT</th><th>Recibió</th></tr></thead>
+    <tbody>
+    {% for i in recepciones %}
+      <tr><td>{{ i.fecha_hora|date:"d/m/Y H:i" }}</td><td>{{ i.insumo }}<span class="sub">{{ i.marca }}</span></td>
+        <td>{% impresion_lote i.numero_lote i.fecha_vencimiento %}</td>
+        <td class="cantidad">{{ i.cantidad_recibida }}</td><td class="cantidad">{{ i.cantidad_no_conforme }}</td>
+        <td>{% if i.consulta_anmat == "devolucion" %}<span class="estado estado-peligro">Devolución</span>{% else %}<span class="estado estado-ok">OK</span>{% endif %}</td>
+        <td>{{ i.usuario|nombre_usuario }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}<div class="panel-vacio">Todavía no se recibió nada de esta nota.</div>{% endif %}
+</section>
+{% endblock %}
+
+{% block tour %}
+<p data-titulo="Nota de pedido">El detalle de una compra y su recepción.</p>
+<p data-objetivo="#items-a-recibir" data-titulo="Tildar lo que llega">Cada producto tiene su tilde: vacío, pendiente; naranja, recibido en parte; verde, completo.</p>
+<p data-objetivo="#items-a-recibir tbody tr:first-child td:last-child" data-titulo="Recibir">Abre el formulario de ingreso con el producto y la cantidad pendiente ya cargados. Completás marca, lote, vencimiento, ANMAT y rotos, y entra al stock.</p>
+<p data-titulo="Si llega menos de lo pedido">Recibí lo que llegó. Si el proveedor no va a mandar el resto, usá «Dar por completo» en ese producto.</p>
+{% endblock %}

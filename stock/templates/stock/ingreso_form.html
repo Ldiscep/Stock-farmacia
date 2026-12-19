@@ -1,0 +1,60 @@
+{% extends "stock/base.html" %}
+{% load farmacia %}
+{% block titulo %}{% if item %}Recibir producto{% else %}Registrar ingreso{% endif %}{% endblock %}
+{% block contenido %}
+<div class="miga">{% if item %}<a href="{% url 'pedidos' %}">Notas de pedido</a> / <a href="{% url 'pedido' item.pedido_id %}">N° {{ item.pedido_id }}</a>{% else %}<a href="{% url 'ingresos' %}">Entradas</a>{% endif %}</div>
+<div class="encabezado">
+  <div>
+    {% if item %}
+      <h1>Recibir {{ item.insumo }}</h1>
+      <p>Nota de pedido N° {{ item.pedido_id }} · {{ item.pedido.proveedor }}. Pedido: {{ item.cantidad_pedida }} u. · ya recibido: {{ item.cantidad_recibida }} u.</p>
+    {% else %}
+      <h1>Registrar ingreso</h1>
+      <p>Mercadería que llegó sin nota de pedido. Todos los campos con * son obligatorios.</p>
+    {% endif %}
+  </div>
+</div>
+
+<form method="post" class="panel form-ancho" novalidate>{% csrf_token %}
+  <div class="panel-cuerpo">
+    {% include "stock/_errores_form.html" %}
+    {% include "stock/_campo.html" with campo=form.insumo id_tour="t-insumo" %}
+    <div class="fila-campos" id="t-identificacion">
+      {% include "stock/_campo.html" with campo=form.marca %}
+      {% include "stock/_campo.html" with campo=form.numero_lote %}
+      {% include "stock/_campo.html" with campo=form.fecha_vencimiento %}
+    </div>
+    <datalist id="marcas-conocidas">{% for m in marcas %}<option value="{{ m }}">{% endfor %}</datalist>
+
+    <div class="fila-campos" id="t-cantidades">
+      {% include "stock/_campo.html" with campo=form.cantidad_recibida %}
+      {% include "stock/_campo.html" with campo=form.cantidad_no_conforme %}
+    </div>
+
+    {% include "stock/_campo.html" with campo=form.consulta_anmat clase="opciones" id_tour="t-anmat" %}
+
+    <div class="resumen-ingreso" id="resumen-ingreso" aria-live="polite">
+      <div><span>Recibido</span><strong data-r="recibida">0</strong></div>
+      <div><span>No conforme</span><strong data-r="rota">0</strong></div>
+      <div class="entra"><span data-r="entra-label">Entra al stock</span><strong data-r="entra">0</strong></div>
+    </div>
+
+    {% include "stock/_campo.html" with campo=form.observaciones %}
+
+    <div class="form-acciones">
+      <button class="btn btn-primario" type="submit" id="t-guardar">{% if item %}Confirmar recepción{% else %}Registrar ingreso{% endif %}</button>
+      {% if not item %}<button class="btn" type="submit" name="otro" value="1">Registrar y cargar otro</button>{% endif %}
+      <a class="btn btn-texto" href="{% if item %}{% url 'pedido' item.pedido_id %}{% else %}{% url 'ingresos' %}{% endif %}">Cancelar</a>
+    </div>
+  </div>
+</form>
+{% endblock %}
+
+{% block tour %}
+<p data-titulo="{% if item %}Recibir un producto del pedido{% else %}Registrar un ingreso{% endif %}">Completá los datos tal como figuran en la caja. Al confirmar, la mercadería sana entra al stock y queda registrado quién la recibió y a qué hora.</p>
+<p data-objetivo="#t-insumo" data-titulo="Producto">Escribí parte del nombre o el código y elegilo de la lista.{% if item %} En una recepción ya viene elegido desde la nota de pedido.{% endif %}</p>
+<p data-objetivo="#t-identificacion" data-titulo="Marca, lote y vencimiento">Obligatorios. Se copian de la caja. Si es una marca que ya se cargó antes, aparece como sugerencia. No se puede ingresar un producto ya vencido.</p>
+<p data-objetivo="#t-cantidades" data-titulo="Cantidades">«Cantidad recibida» es todo lo que llegó. En «No conforme» anotá las unidades rotas o dañadas: quedan registradas pero no entran al stock.</p>
+<p data-objetivo="#t-anmat" data-titulo="Consulta ANMAT">Antes de ingresar, consultá en ANMAT si el lote tiene pedido de retiro. <strong>Producto OK</strong>: entra al stock. <strong>Devolución</strong>: se registra pero no entra nada.</p>
+<p data-objetivo="#resumen-ingreso" data-titulo="Resumen">Se actualiza mientras completás: muestra exactamente cuántas unidades van a sumar al stock.</p>
+{% endblock %}

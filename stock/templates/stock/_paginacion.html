@@ -1,0 +1,11 @@
+{% if pagina.paginator.count %}
+<div class="paginacion">
+  <span>{{ pagina.start_index }}–{{ pagina.end_index }} de {{ pagina.paginator.count }}</span>
+  {% if pagina.has_other_pages %}
+  <span style="display:flex;gap:.4rem">
+    {% if pagina.has_previous %}<a class="btn btn-chico" href="?{% if params %}{{ params }}&{% endif %}pagina={{ pagina.previous_page_number }}">Anterior</a>{% endif %}
+    {% if pagina.has_next %}<a class="btn btn-chico" href="?{% if params %}{{ params }}&{% endif %}pagina={{ pagina.next_page_number }}">Siguiente</a>{% endif %}
+  </span>
+  {% endif %}
+</div>
+{% endif %}
